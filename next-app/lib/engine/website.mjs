@@ -30,11 +30,22 @@ export async function readPage(url,depth=0){
   }
   return html
 }
+const NAMED={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ',rsquo:'’',lsquo:'‘',rdquo:'”',ldquo:'“',ndash:'–',mdash:'—',hellip:'…',copy:'©',reg:'®',trade:'™',middot:'·',bull:'•'}
+// Decode HTML character references in one pass, so "&amp;#x27;" stays literal text instead of being decoded twice.
+export function decodeEntities(text){
+  return String(text).replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi,(match,code)=>{
+    if(code[0]==='#'){
+      const n=code[1]==='x'||code[1]==='X'?parseInt(code.slice(2),16):Number(code.slice(1))
+      return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):match
+    }
+    return NAMED[code.toLowerCase()]??match
+  })
+}
 export async function website(input){
   return profileFromHtml(await readPage(new URL(input.includes('://')?input:'https://'+input)))
 }
 export function profileFromHtml(html){
-  const clean=value=>value.replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim()
+  const clean=value=>decodeEntities(value.replace(/<[^>]*>/g,' ')).replace(/\s+/g,' ').trim()
   const tags=html.match(/<meta\b[^>]*>/gi)||[]
   const meta=tags.find(tag=>/name=["']description["']/i.test(tag))||''
   const description=meta.match(/content="([^"]+)"/i)?.[1]||meta.match(/content='([^']+)'/i)?.[1]||''

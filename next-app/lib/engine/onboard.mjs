@@ -1,14 +1,14 @@
 // Guided onboarding: reads a website in visible steps and plans where to listen.
 // Yields one event per step change so the client can show progress as it happens.
-import {readPage,profileFromHtml} from './website.mjs'
+import {readPage,profileFromHtml,decodeEntities} from './website.mjs'
 import {services,suggestProfile,describeBusiness} from './providers.mjs'
 import {groundInReddit} from './grounding.mjs'
 
 const KEY_PAGES=/^\/(pricing|plans|features?|product|solutions?|use-cases?|how-it-works|about|customers|integrations)(?:\/|$)/i
 const LABELS={pricing:'Pricing',plans:'Pricing',feature:'Features',features:'Features',product:'Product',solution:'Solutions',solutions:'Solutions',
   'use-case':'Use cases','use-cases':'Use cases','how-it-works':'How it works',about:'About',customers:'Customers',integrations:'Integrations'}
-const textOf=html=>html.replace(/<(script|style|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]*>/g,' ')
-  .replace(/&amp;/g,'&').replace(/&#39;|&rsquo;/g,"'").replace(/&quot;/g,'"').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim()
+const textOf=html=>decodeEntities(html.replace(/<(script|style|noscript|svg)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]*>/g,' '))
+  .replace(/\s+/g,' ').trim()
 const titleOf=html=>textOf(html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]||'')
 const host=h=>h.replace(/^www\./,'')
 
