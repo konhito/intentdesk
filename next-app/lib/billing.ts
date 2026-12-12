@@ -10,13 +10,18 @@ export type Plan = keyof typeof PLANS
 
 const ACTIVE = new Set(['active', 'renewed', 'past_due', 'on_hold_grace'])
 
-export function billingConfigured() {
-  return Boolean(process.env.DODO_PAYMENTS_API_KEY && process.env.DODO_PRO_PRODUCT_ID)
+const testMode = process.env.DODO_PAYMENTS_ENVIRONMENT === 'test_mode'
+const testUser = (id: string) => testMode && !!id && id === process.env.DODO_TEST_USER_ID
+const subscriptions = () => testMode ? db().testSubscription as Pick<ReturnType<typeof db>['subscription'], 'findUnique' | 'upsert'> : db().subscription
+
+export function billingConfigured(userId: string) {
+  const key = process.env.DODO_PAYMENTS_API_KEY || ''
+  const allowed = testMode ? testUser(userId) && key.startsWith('dodo_test_')
+    : process.env.DODO_PAYMENTS_ENVIRONMENT === 'live_mode' && key.startsWith('dodo_live_')
+  return allowed && !!process.env.DODO_PRO_PRODUCT_ID && !!process.env.DODO_PAYMENTS_WEBHOOK_SECRET
 }
 function apiBase() {
-  const key = process.env.DODO_PAYMENTS_API_KEY || ''
-  const mode = process.env.DODO_PAYMENTS_ENVIRONMENT || (key.startsWith('dodo_live_') ? 'live_mode' : 'test_mode')
-  return mode === 'live_mode' ? 'https://live.dodopayments.com' : 'https://test.dodopayments.com'
+  return testMode ? 'https://test.dodopayments.com' : 'https://live.dodopayments.com'
 }
 async function dodo(path: string, init: RequestInit = {}) {
   const response = await fetch(apiBase() + path, {
@@ -29,32 +34,33 @@ async function dodo(path: string, init: RequestInit = {}) {
   return data
 }
 
-type Row = { customerId: string | null, subscriptionId: string | null, status: string, currentPeriodEnd: Date | null }
-async function subscription(userId: string): Promise<Row | null> {
-  const rows = await db().$queryRaw<Row[]>`SELECT "customerId","subscriptionId","status","currentPeriodEnd" FROM "subscription" WHERE "userId"=${userId}`
-  return rows[0] ?? null
+async function subscription(userId: string) {
+  if (testMode && !testUser(userId)) return null
+  return subscriptions().findUnique({where:{userId}})
 }
 
-export type PlanInfo = { plan: Plan, status: string, payments: boolean, renews?: string, manage: boolean, comp?: boolean, local?: boolean }
+export type PlanInfo = { plan: Plan, status: string, payments: boolean, test?: boolean, renews?: string, manage: boolean, comp?: boolean, local?: boolean }
 
 // Local mode (no database, single user on this machine): nothing is locked.
 // Accounts: Free until a Dodo subscription is active. Emails in PRO_EMAILS get Pro without paying (owner, friends, testers).
 export async function planFor(userId: string): Promise<PlanInfo> {
-  const payments = billingConfigured()
+  const payments = billingConfigured(userId)
+  const test = payments && testMode
   if (!hasDatabase() || !userId) return { plan: 'pro', status: 'local', payments: false, manage: false, local: true }
   const row = await subscription(userId)
   const manage = !!row?.customerId && payments
   const active = !!row && ACTIVE.has(row.status) && (!row.currentPeriodEnd || row.currentPeriodEnd.getTime() > Date.now() - 3 * 86400000)
-  if (active) return { plan: 'pro', status: row.status, payments, renews: row.currentPeriodEnd?.toISOString(), manage }
+  if (active) return { plan: 'pro', status: row.status, payments, test, renews: row.currentPeriodEnd?.toISOString(), manage }
   const comp = (process.env.PRO_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean)
   if (comp.length) {
     const email = (await db().$queryRaw<{ email: string }[]>`SELECT "email" FROM "user" WHERE "id"=${userId}`)[0]?.email?.toLowerCase()
     if (email && comp.includes(email)) return { plan: 'pro', status: 'comp', payments, manage, comp: true }
   }
-  return { plan: 'free', status: row?.status || 'none', payments, renews: row?.currentPeriodEnd?.toISOString(), manage }
+  return { plan: 'free', status: row?.status || 'none', payments, test, renews: row?.currentPeriodEnd?.toISOString(), manage }
 }
 
 export async function checkoutUrl(user: { id: string, email: string, name: string }, returnPath: string) {
+  if (!billingConfigured(user.id)) throw Error('Checkout unavailable')
   const row = await subscription(user.id)
   const data = await dodo('/checkouts', {
     method: 'POST',
@@ -70,6 +76,7 @@ export async function checkoutUrl(user: { id: string, email: string, name: strin
 }
 
 export async function portalUrl(userId: string) {
+  if (!billingConfigured(userId)) throw Error('Billing unavailable')
   const row = await subscription(userId)
   if (!row?.customerId) throw Error('No billing account yet')
   const query = new URLSearchParams({ return_url: authOrigin() + '/settings' })
@@ -105,6 +112,7 @@ const STATUS: Record<string, string> = {
 type Event = { type?: string, data?: Record<string, unknown> }
 export async function applyEvent(eventId: string, event: Event) {
   if (!eventId) throw Error('Missing event id')
+  if (testMode) eventId = 'test:' + eventId
   const inserted = await db().$executeRaw`INSERT INTO "billing_event"("id") VALUES (${eventId}) ON CONFLICT DO NOTHING`
   if (!inserted) return 'duplicate'
   try { return await applyNew(event) }
@@ -112,24 +120,28 @@ export async function applyEvent(eventId: string, event: Event) {
 }
 async function applyNew(event: Event) {
   const type = event.type || ''
-  if (!(type in STATUS)) return 'ignored'
+  if (!Object.hasOwn(STATUS,type)) return 'ignored'
   const data = event.data || {}
   const customer = (data.customer || {}) as Record<string, unknown>
   const customerId = String(customer.customer_id || data.customer_id || '') || null
   const subscriptionId = String(data.subscription_id || '') || null
   const metadata = (data.metadata || {}) as Record<string, unknown>
   let userId = typeof metadata.user_id === 'string' ? metadata.user_id : ''
-  if (!userId && subscriptionId) userId = (await db().$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "subscription" WHERE "subscriptionId"=${subscriptionId}`)[0]?.userId || ''
-  if (!userId && customerId) userId = (await db().$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "subscription" WHERE "customerId"=${customerId}`)[0]?.userId || ''
-  if (!userId) return 'unmatched'
+  if (!subscriptionId || data.product_id !== process.env.DODO_PRO_PRODUCT_ID) return 'ignored'
+  const store = subscriptions()
+  const known = await store.findUnique({where:{subscriptionId}})
+  if (known && userId && known.userId !== userId) return 'unmatched'
+  userId ||= known?.userId || ''
+  if (!userId || !billingConfigured(userId)) return 'unmatched'
   const exists = (await db().$queryRaw<{ id: string }[]>`SELECT "id" FROM "user" WHERE "id"=${userId}`).length
   if (!exists) return 'unmatched'
-  const status = STATUS[type] || (typeof data.status === 'string' ? data.status : 'active')
+  const status = STATUS[type] || (typeof data.status === 'string' ? data.status : '')
+  if (!status) return 'ignored'
   const end = typeof data.next_billing_date === 'string' && !Number.isNaN(Date.parse(data.next_billing_date)) ? new Date(data.next_billing_date) : null
-  await db().$executeRaw`INSERT INTO "subscription"("userId","customerId","subscriptionId","status","currentPeriodEnd","updatedAt")
-    VALUES (${userId},${customerId},${subscriptionId},${status},${end},now())
-    ON CONFLICT ("userId") DO UPDATE SET "customerId"=COALESCE(EXCLUDED."customerId","subscription"."customerId"),
-      "subscriptionId"=COALESCE(EXCLUDED."subscriptionId","subscription"."subscriptionId"), "status"=EXCLUDED."status",
-      "currentPeriodEnd"=COALESCE(EXCLUDED."currentPeriodEnd","subscription"."currentPeriodEnd"), "updatedAt"=now()`
+  await store.upsert({
+    where:{userId},
+    create:{userId,customerId,subscriptionId,status,currentPeriodEnd:end},
+    update:{customerId:customerId ?? undefined,subscriptionId,status,currentPeriodEnd:end ?? undefined},
+  })
   return status
 }

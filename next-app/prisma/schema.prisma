@@ -20,6 +20,7 @@ model User {
   accounts      Account[]
   workspace     Workspace?
   subscription  Subscription?
+  testSubscription TestSubscription?
 
   @@map("user")
 }
@@ -92,6 +93,19 @@ model Subscription {
 
   @@index([customerId])
   @@map("subscription")
+}
+
+model TestSubscription {
+  userId           String    @id
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customerId       String?
+  subscriptionId   String?   @unique
+  status           String    @default("none")
+  currentPeriodEnd DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  @@index([customerId])
+  @@map("test_subscription")
 }
 
 model BillingEvent {
