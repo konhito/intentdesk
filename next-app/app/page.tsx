@@ -190,7 +190,7 @@ export default function LandingPage() {
       <footer>
         <a className="logo" href="#top" translate="no"><i />IntentDesk</a>
         <nav aria-label="Footer"><a href="/app#discover">Discover</a><a href="/app#validate">Validate</a><a href="/app#acquire">Acquire</a></nav>
-        <a href="#top">Back to top ↑</a>
+        <nav aria-label="Support"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/refunds">Refunds</a><a href="/contact">Contact</a></nav>
       </footer>
     </div>
   )

@@ -1,6 +1,9 @@
 import { Pool } from 'pg'
 import { planFor } from './billing'
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto'
+import { authOrigin, db } from './auth'
+import { deliver } from './mail'
+import { bestMatches } from './engine/matches.mjs'
 import { callWorker } from './worker'
 
 const globals = globalThis as typeof globalThis & { signalMonitorDb?: Pool }
@@ -29,6 +32,7 @@ type State = {
   minutes:number;query:string;latest:null|{items:Item[];failed?:string[];alerts?:string[]};
   nextRun:string|null;lastRun:string|null;error:string;pricingUrls:string[];
   snapshots:Record<string,{copy:string;date:string;url:string}[]>;history:Item[];
+  dailyEmail?:boolean;emailNext?:string|null
   weeklyTelegram:boolean;digestNext:string|null;digestLast:string|null;digestError:string
 }
 const week=7*86400000
@@ -126,7 +130,10 @@ export async function monitor(id:string,input?:Partial<State>){
   if(weeklyTelegram&&!(await notificationStatus(id)).Telegram)return {error:'Configure Telegram in settings first.'}
   const nextRun=minutes?new Date(Date.now()+minutes*60000).toISOString():null
   const reset=query!==previous.query
-  const state={...(reset?empty:previous),minutes,query,nextRun,weeklyTelegram,error:'',pricingUrls,
+  const dailyEmail=minutes>0&&(input.dailyEmail??previous.dailyEmail)===true
+  if(dailyEmail&&minutes>1440)return {error:'Choose a scan interval of one day or less for email.'}
+  const emailNext=dailyEmail?(previous.emailNext||new Date(Date.now()+86400000).toISOString()):null
+  const state={...(reset?empty:previous),dailyEmail,emailNext,minutes,query,nextRun,weeklyTelegram,error:'',pricingUrls,
     digestNext:weeklyTelegram?(!reset&&previous.digestNext||new Date(Date.now()+week).toISOString()):null,
     snapshots:Object.fromEntries(pricingUrls.map(url=>[url,previous.snapshots[url]||[]]))}
   await pool.query(`INSERT INTO signal_monitor(owner,state,due) VALUES ($1,$2,$3)
@@ -146,6 +153,12 @@ async function run(id:string,state:State,lease:string){
     const data=await result.json()
     if(!Array.isArray(data.items))throw Error()
     if(!await current())return
+    const workspace=await db().workspace.findUnique({where:{userId:id},select:{data:true}})
+    const prefs=workspace?.data as {fit?:Record<string,string>,hidden?:Record<string,unknown>}|null
+    const wanted=(item:Item)=>!prefs?.hidden?.[item.id]&&prefs?.fit?.[item.id]!=='False positive'
+    data.items=data.items.filter(wanted)
+    state.history=state.history.filter(wanted)
+    if(!await current())return
     state.latest={items:data.items.slice(0,400),failed:data.failed||[],alerts:await deliverAlerts(id,data.items,channels)}
     errors.push(...(data.failed||[]))
     const recent=new Map<string,Item>()
@@ -153,6 +166,19 @@ async function run(id:string,state:State,lease:string){
       if(Date.parse(row.date)>=Date.now()-4*week)recent.set((row.source||'HN')+':'+row.id,row)
     }
     state.history=Array.from(recent.values()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,600)
+    if(state.dailyEmail&&state.emailNext&&Date.parse(state.emailNext)<=Date.now()){
+      try{
+        const picks:Item[]=bestMatches(state.history,1,5)
+        if(picks.length){
+          const owner=await db().user.findUnique({where:{id},select:{email:true,emailVerified:true}})
+          if(!owner?.emailVerified)throw Error()
+          if(!await current())return
+          const text=picks.map(p=>[p.score+'/100 · '+(p.source||'HN'),p.title.slice(0,180),itemLink(p)].join('\n')).join('\n\n')
+          await deliver(owner.email,'IntentDesk · Daily matches',text+'\n\nTurn off daily email in Monitor: '+authOrigin()+'/app#monitor',undefined,'daily-'+id+'-'+Date.parse(state.emailNext))
+        }
+        state.emailNext=new Date(Date.now()+86400000).toISOString()
+      }catch{errors.push('Daily email failed. Retrying on the next scan.')}
+    }
     if(state.weeklyTelegram&&state.digestNext&&Date.parse(state.digestNext)<=Date.now()){
       const posts=state.history.filter(i=>Date.parse(i.date)>=Date.now()-week).sort((a,b)=>b.score-a.score)
       const highlights=posts.slice(0,5).map(i=>i.score+'/100 · '+i.title.slice(0,150)+'\n'+itemLink(i))

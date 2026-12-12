@@ -42,7 +42,7 @@ let page=route()
 window.addEventListener('hashchange',()=>{if(page!==route()) go(route())})
 let filter=''
 let showOffTopic=false
-state.followups??={};state.value??={};state.fit??={};let tier=''
+state.followups??={};state.value??={};state.fit??={};let tier='',freshDays=0
 const view=$('section')
 const split=text=>(text||'').split(',').map(t=>t.trim()).filter(Boolean)
 function el(parent,tag,text,cls){
@@ -125,7 +125,7 @@ for(const name of [...sources,'Slack','Telegram']){
   const needsKey=!alert&&(name==='X'?!services.X:name in sites&&!services.Web)
   box.disabled=alert?!services[name]:needsKey
   box.checked=!box.disabled&&!alert&&(state.sources||['HN','GitHub','Reddit']).includes(name)
-  label.append(' '+(name==='GitHub'?'GitHub Issues':name==='App Reviews'?'App Store reviews · no key':name)+(needsKey?' · needs API key':alert&&box.disabled?(services.cloud?' · not connected':' · needs an account'):''))
+  label.append(' '+(name==='GitHub'?'GitHub Issues':name==='App Reviews'?'App Store reviews · no key':name)+(needsKey?name==='X'&&services.plan==='free'?' · Pro':' · needs API key':alert&&box.disabled?(services.cloud?' · not connected':' · needs an account'):''))
 }
 if(!services.Slack||!services.Telegram){
   const how=el($('#alerts'),'a',services.cloud?'Connect alerts in Settings →':'Alerts need an account →')
@@ -281,7 +281,7 @@ function card(parent,item,compact=false){
   el(area,'small',item.aiRanked?'AI assessment':'Local scoring')
   el(area,'blockquote',item.proof||item.excerpt)
   if(item.paymentProof && item.paymentProof!==item.proof) el(area,'blockquote',item.paymentProof,'payment')
-  el(area,'small',item.why)
+  el(area,'small',[item.term && 'Matched “'+item.term+'”',item.why].filter(Boolean).join(' · '))
   if(item.proof && item.proof!==item.excerpt){
     const more=el(area,'details')
     el(more,'summary','Read full excerpt')
@@ -362,8 +362,15 @@ async function monitoring(){
   digest.type='checkbox'
   digest.checked=!!current.weeklyTelegram
   label.append(' Send a weekly Telegram digest of scheduled scans')
+  const dailyLabel=el(panel,'label',null,'digest')
+  const daily=el(dailyLabel,'input')
+  daily.type='checkbox'
+  daily.checked=!!current.dailyEmail
+  dailyLabel.append(' Email me up to five new matches daily at my verified address')
+  if(current.emailNext) el(panel,'small','Next email check · '+new Date(current.emailNext).toLocaleString())
   const note=el(panel,'small')
   minutes.onchange=()=>{
+    daily.disabled=!Number(minutes.value)
     digest.disabled=!services.Telegram||!Number(minutes.value)
     note.textContent=!services.Telegram?(services.cloud?'Connect Telegram in Settings to enable the digest.':'Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID on the server to connect Telegram.'):!Number(minutes.value)?'Select a scan interval to enable weekly delivery.':'First digest after seven days, on the next scheduled scan.'
   }
@@ -376,7 +383,7 @@ async function monitoring(){
     const params=searchParams()
     if(Number(minutes.value) && (!params.has('source') || split(params.get('q')).length>3)) throw Error('Select sources and up to three terms in Setup')
     const query=params.toString()
-    await api('monitor',{settings:{weeklyTelegram:!digest.disabled&&digest.checked,minutes:Number(minutes.value),query,pricingUrls:urls.value.split('\n').map(x=>x.trim()).filter(Boolean)}})
+    await api('monitor',{settings:{dailyEmail:!daily.disabled&&daily.checked,weeklyTelegram:!digest.disabled&&digest.checked,minutes:Number(minutes.value),query,pricingUrls:urls.value.split('\n').map(x=>x.trim()).filter(Boolean)}})
     render()
   })
   if(current.lastRun) el(panel,'p','Last scan · '+new Date(current.lastRun).toLocaleString()+' '+current.error)
@@ -398,7 +405,7 @@ function searchParams(){
   const rules=[...(profile.surface||[]).map(r=>'Surface: '+r),...(profile.ignore||[]).map(r=>'Ignore: '+r)].join('\n').slice(0,1500)
   if(rules) params.set('rules',rules)
   if(profile.ownAccounts) params.set('own',profile.ownAccounts)
-  if(services.AI) params.set('ai','1')
+  if(services.AI&&services.plan!=='free') params.set('ai','1')
   for(const box of document.querySelectorAll('#sources :checked')) params.append('source',box.value)
   for(const box of document.querySelectorAll('#alerts :checked')) params.append('alert',box.value)
   return params
@@ -648,7 +655,15 @@ function render(){
   for(const tag of [...Object.keys(patterns),'Unanswered','Amount']) chosen.add(new Option(tag,tag))
   chosen.value=filter
   chosen.onchange=()=>{filter=chosen.value;render()}
-  const rankedItems=items.map(ranked).filter(i=>!filter||i.tags.includes(filter)).sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date))
+  if(page==='Inbox'){
+    const age=el(tools,'select')
+    age.ariaLabel='Post age'
+    for(const days of [0,1,7,30]) age.add(new Option(days===1?'Past 24 hours':days?'Past '+days+' days':'Any date',days))
+    age.value=String(freshDays)
+    age.onchange=()=>{freshDays=Number(age.value);render()}
+  }
+  const rankedItems=items.filter(i=>page!=='Inbox'||!freshDays||Date.parse(i.date)>=Date.now()-freshDays*86400000)
+    .map(ranked).filter(i=>!filter||i.tags.includes(filter)).sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date))
   const levels=el(view,'div',null,'tools')
   for(const name of ['','Hot','Warm','Watch','Low fit']){
     const count=rankedItems.filter(i=>!name||i.tier===name).length

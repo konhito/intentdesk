@@ -14,5 +14,5 @@ export async function GET(request: Request) {
   if (user) { try { channels = await notificationStatus(user) } catch { channels = { Slack: false, Telegram: false } } }
   let plan: Awaited<ReturnType<typeof planFor>> = { plan: user ? 'free' : 'pro', status: 'unknown', payments: false, manage: false }
   try { plan = await planFor(user) } catch {}
-  return deskJson({ ...services, ...channels, communities, cloud: !!user, plan: plan.plan, payments: plan.payments })
+  return deskJson({ ...services, ...channels, ...(plan.plan === 'free' ? { X:false, Slack:false, Telegram:false } : {}), communities, cloud: !!user, plan: plan.plan, payments: plan.payments })
 }

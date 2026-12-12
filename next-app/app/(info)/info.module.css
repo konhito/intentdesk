@@ -1,0 +1,9 @@
+.paper {background:#faf7ef;color:#24231e;min-height:100svh;font:17px/1.6 var(--sans)}
+.paper main {max-width:660px;margin:auto;padding:clamp(24px,6vw,80px) 24px}
+.paper h1 {font:400 clamp(48px,8vw,76px)/1 var(--serif);margin:56px 0 32px}
+.paper h2 {font-size:20px;margin:28px 0 0}
+.paper p {margin:8px 0 20px}
+.paper a {color:#285c47;text-underline-offset:4px}
+.paper nav {display:flex;flex-wrap:wrap;gap:20px;border-top:1px solid #ccc6b7;margin-top:48px;padding-top:24px}
+.paper input,.paper textarea {display:block;box-sizing:border-box;width:100%;padding:12px;font:inherit;border:1px solid #887f72;border-radius:8px;margin:6px 0 20px}
+.paper button {background:#213e32;color:white;padding:12px 20px;border:none;border-radius:24px;font:inherit;cursor:pointer}

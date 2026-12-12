@@ -47,6 +47,7 @@ export default function UpgradeClient({ plan, next, feature, email }: { plan: Pl
           : plan.payments ? <button className={styles.primary} onClick={checkout} disabled={busy}>{busy ? 'Opening secure checkout…' : plan.test ? 'Test checkout · No real charge' : 'Upgrade for $5 a month'}</button>
           : <p className={styles.soon} role="status">Payments open soon. Your account is saved and will stay on Free until then.</p>}
         <small>{pro && plan.comp ? 'Complimentary Pro on this account.' : 'Cancel any time from Settings. Secure checkout by Dodo Payments.'}</small>
+        <small><a href="/terms">Terms</a> · <a href="/refunds">Refund policy</a> · <a href="/contact">Support</a></small>
         {error && <p className={styles.error} role="alert">{error}</p>}
       </article>
     </div>

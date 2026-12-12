@@ -18,6 +18,7 @@ model User {
   updatedAt     DateTime   @updatedAt
   sessions      Session[]
   accounts      Account[]
+  days          WorkspaceDay[]
   workspace     Workspace?
   subscription  Subscription?
   testSubscription TestSubscription?
@@ -122,4 +123,20 @@ model AuthThrottle {
 
   @@index([expiresAt])
   @@map("auth_throttle")
+}
+
+model WorkspaceDay {
+  owner String
+  user User @relation(fields:[owner], references:[id], onDelete:Cascade)
+  day DateTime @db.Date @default(dbgenerated("((now() AT TIME ZONE 'UTC'::text))::date"))
+  @@id([owner,day])
+  @@map("workspace_day")
+}
+
+model SupportRequest {
+  id Int @id @default(autoincrement())
+  created DateTime @default(now()) @db.Timestamptz(6)
+  email String
+  message String
+  @@map("support_request")
 }

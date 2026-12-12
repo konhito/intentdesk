@@ -21,7 +21,11 @@ async function workspace(request: Request) {
     if (!session) return json({ mode: 'cloud', user: null, error: 'Sign in to continue.' }, 401)
     const { id, email, name } = session.user
     if (!write) {
-      const row = await db().workspace.findUnique({ where: { userId: id } })
+      const [row] = await Promise.all([
+        db().workspace.findUnique({ where: { userId: id } }),
+        db().$executeRaw`INSERT INTO workspace_day(owner) VALUES (${id}) ON CONFLICT DO NOTHING`
+          .catch(() => console.warn('Workspace activity unavailable')),
+      ])
       return json({ mode: 'cloud', user: { id, email, name }, workspace: row?.data ?? null })
     }
     if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json')

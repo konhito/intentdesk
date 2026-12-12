@@ -61,12 +61,16 @@ export async function sendAccountMail(origin: string, to: string, action: MailAc
     })
     return
   }
+  return deliver(to, subject, text, html(action, link, code, minutes))
+}
+
+export async function deliver(to:string, subject:string, text:string, html?:string, keyId:string=randomUUID()) {
   const key = resendKey()
   if (key) {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST', signal: AbortSignal.timeout(15000), redirect: 'error',
-      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() },
-      body: JSON.stringify({ from: sender(), to: [to], subject, text, html: html(action, link, code, minutes) }),
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'Idempotency-Key': keyId },
+      body: JSON.stringify({ from: sender(), to: [to], subject, text, html }),
     })
     if (!response.ok) throw Error('Resend failed: HTTP ' + response.status)
     return
@@ -82,5 +86,5 @@ export async function sendAccountMail(origin: string, to: string, action: MailAc
     disableFileAccess: true,
     disableUrlAccess: true,
   })
-  await transport.sendMail({ from: sender(), to: { name: '', address: to }, subject, text, html: html(action, link, code, minutes) })
+  await transport.sendMail({ from: sender(), to: { name: '', address: to }, subject, text, html })
 }

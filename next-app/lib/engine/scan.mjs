@@ -37,7 +37,7 @@ async function hackerNews(term) {
 }
 
 // query is the URL-encoded form the client sends: q, source, sub, exclude, offer, audience, ai.
-export async function scan(query) {
+export async function scan(query, free=false) {
   const params = new URLSearchParams(query)
   const terms = [...new Set((params.get('q')||'').split(',').map(t=>t.trim().slice(0,300)).filter(Boolean))].slice(0,3)
   const sub = (params.get('sub')||'').trim()
@@ -46,6 +46,7 @@ export async function scan(query) {
   const notes = []
   for(const term of terms){
     const postId = term.match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/(?:i\/web\/|\w+\/)status\/(\d+)/i)?.[1]
+    if(free && postId) continue
     if(postId){
       jobs.push({source:'X',term:'Linked post',run:()=>twitter('',postId)})
       continue
@@ -63,7 +64,7 @@ export async function scan(query) {
       if(guessed) notes.push('Reddit ('+term+') searched r/'+subs.join(', r/')+' — set subreddits under Sources for better matches')
       return posts
     }})
-    if(sources.includes('X')) jobs.push({source:'X',term,run:()=>twitter(term)})
+    if(!free && sources.includes('X')) jobs.push({source:'X',term,run:()=>twitter(term)})
     if(sources.includes('App Reviews')) jobs.push({source:'App Reviews',term,run:()=>appReviews(term)})
   }
   const unique = new Map()
@@ -94,7 +95,7 @@ export async function scan(query) {
     .filter(item=>!excludes.some(x=>(item.title+' '+item.excerpt).toLowerCase().includes(x)))
     .map(item=>classify(item,context))
     .sort((a,b)=>b.score-a.score || b.date.localeCompare(a.date))
-  if(params.get('ai')==='1'){
+  if(!free && params.get('ai')==='1'){
     const ranked = await rerank(items,context)
     items = ranked.items
     if(ranked.error) failed.push(ranked.error)

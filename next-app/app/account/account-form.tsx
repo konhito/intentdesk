@@ -34,11 +34,11 @@ export async function accountRequest(action:string,data:Record<string,unknown>={
 const providerErrors:Record<string,string>={
   google:'Google sign-in did not finish. Try again or use email.',
   github:'GitHub sign-in did not finish. Make sure your GitHub email is verified, then try again.',
-  exists:'This email is linked to another sign-in method. Use that method or choose “Email me a code” below.',
+  exists:'This email is linked to another sign-in method. Enter that address to sign in with a one-time code.',
 }
 export default function AccountForm({next,initial,google,github,providerError,signedIn}:{next:string;initial:string;google:boolean;github:boolean;providerError:string;signedIn:string|null}){
   const modeName=Object.hasOwn(labels,initial)?initial as Mode:'login'
-  const [mode,setMode]=useState<Mode>(modeName)
+  const [mode,setMode]=useState<Mode>(providerError==='exists'?'code':modeName)
   const [email,setEmail]=useState('')
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState('')
@@ -85,7 +85,7 @@ export default function AccountForm({next,initial,google,github,providerError,si
         setMessage('If '+email+' has an account, a 6-digit code is on its way.')
       }else if(['signup','resend','forgot','magic'].includes(mode)){
         change('login')
-        setMessage(mode==='signup'?'Check your inbox to verify your account before signing in.':'If the address is eligible, a fresh link will arrive shortly.')
+        setMessage(mode==='signup'?'New here? Check your email to finish signup. Already registered? Sign in or request a code.':'If the address is eligible, a fresh link will arrive shortly.')
       }else{
         token.current=''
         location.replace(next)
@@ -129,6 +129,7 @@ export default function AccountForm({next,initial,google,github,providerError,si
     {needsToken&&<button type="button" className={styles.link} disabled={busy} onClick={()=>change(mode==='reset'?'forgot':mode==='consume'?'magic':'resend')}>Request a new link</button>}
     <button type="button" className={styles.link} disabled={busy} onClick={()=>change(mode==='login'?'signup':'login')}>{mode==='login'?'New to IntentDesk? Create an account':'Back to sign in'}</button>
     </>}
+    <small><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/contact">Support</a></small>
     {error&&<p className={styles.error} role="alert">{error}</p>}
   </>
 }

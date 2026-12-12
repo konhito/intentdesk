@@ -297,10 +297,11 @@ async function login(body: Record<string,unknown>, req: Request) {
   await limit('login:'+email, 10, 900)
   const user = await db().user.findUnique({where:{email}})
   const account = user ? await db().account.findUnique({where:credential(user.id)}) : null
-  const invalid = 'Email or password is incorrect, or your email has not been verified.'
-  if (!await matches(asText(body.password),account?.password) || !user?.emailVerified || !account) {
+  const invalid = 'Check your email and password. If you joined with Google or GitHub, use that button or request an email code.'
+  if (!await matches(asText(body.password),account?.password) || !user || !account) {
     throw new AuthError(invalid,401)
   }
+  if (!user.emailVerified) throw new AuthError('Confirm your email first. Contact support if you no longer have your verification link.',401)
   const token = await db().$transaction(async tx=>{
     await lockEmail(tx,email)
     const latest = await tx.account.findUnique({where:credential(user.id)})

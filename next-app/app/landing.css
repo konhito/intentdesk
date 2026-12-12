@@ -193,7 +193,7 @@ html:has(.landing){scroll-behavior:smooth;scroll-padding-top:24px}
 .landing>footer{background:var(--ink);color:#b9b2a3;padding:0 max(24px,calc(50% - 620px)) 40px;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;font-size:15px}
 .landing>footer .logo{color:var(--paper)}
 .landing>footer .logo i{background:radial-gradient(circle at 50% 50%,var(--fox) 0 4px,transparent 4.5px),radial-gradient(circle,transparent 0 6.5px,var(--paper) 7px 8.5px,transparent 9px),radial-gradient(circle,transparent 0 9.5px,var(--paper) 10px 11px,transparent 11.5px)}
-.landing>footer nav{display:flex;gap:28px}
+.landing>footer nav{display:flex;flex-wrap:wrap;gap:4px 20px}
 .landing>footer a:not(.logo){display:inline-flex;align-items:center;min-height:44px;transition:color .2s}
 .landing>footer a:not(.logo):hover{color:var(--paper)}
 
