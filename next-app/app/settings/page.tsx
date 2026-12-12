@@ -15,7 +15,7 @@ export default async function Settings(){
   try{current=await getAuth().api.getSession({headers:await headers()})}catch{redirect('/account')}
   if(!current)redirect('/account')
   const {user}=current
-  let plan:Awaited<ReturnType<typeof planFor>>={plan:'pro',status:'unmetered',billing:false,manage:false}
+  let plan:Awaited<ReturnType<typeof planFor>>={plan:'free',status:'none',payments:false,manage:false}
   try{plan=await planFor(user.id)}catch{}
   return <main className={styles.page}>
     <div className={styles.wide}>

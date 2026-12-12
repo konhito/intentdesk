@@ -1,15 +1,16 @@
 'use client'
 
 import { useState } from 'react'
+import type { PlanInfo } from '../../lib/billing'
 import styles from '../account/account.module.css'
 
-export default function BillingCard({ plan, status, renews, manage, billing }: { plan: string, status: string, renews?: string, manage: boolean, billing: boolean }) {
+export default function BillingCard(plan: PlanInfo) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  async function open(path: string, body?: object) {
+  async function portal() {
     setBusy(true); setError('')
     try {
-      const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+      const r = await fetch('/api/billing/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       const data = await r.json().catch(() => ({}))
       if (!r.ok || !data.url) throw Error(data.error || 'Try again in a minute.')
       location.href = data.url
@@ -18,16 +19,19 @@ export default function BillingCard({ plan, status, renews, manage, billing }: {
       setBusy(false)
     }
   }
-  const pro = plan === 'pro'
-  const date = renews ? new Date(renews).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : ''
+  const pro = plan.plan === 'pro'
+  const date = plan.renews ? new Date(plan.renews).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : ''
+  const detail = plan.local ? 'Running without accounts, so every feature is on.'
+    : plan.comp ? 'Complimentary Pro. Every feature is unlocked.'
+    : pro ? '$5 a month' + (plan.status === 'cancelled' && date ? ' · cancelled, active until ' + date : date ? ' · renews ' + date : '') + (plan.status === 'past_due' ? ' · payment needs attention' : '')
+    : 'Discover and Validate. Upgrade for the lead inbox, reply drafts, pipeline, scheduled scans and alerts.'
   return <section aria-labelledby="plan-title">
     <h2 id="plan-title">Plan</h2>
-    {!billing ? <p>All features are on. Billing is not set up on this server.</p>
-      : pro ? <p><b>Pro</b> · $5 a month{status === 'cancelled' && date ? ' · cancelled, active until ' + date : date ? ' · renews ' + date : ''}{status === 'past_due' || status === 'on_hold' ? ' · payment needs attention' : ''}</p>
-      : <p><b>Free</b> · Discover and Validate. Pro adds the lead inbox, reply drafts, pipeline, scheduled scans and alerts for <s>$20</s> $5 a month.</p>}
-    {billing && <div className={styles.options}>
-      {!pro && <button className={styles.primary} disabled={busy} onClick={() => open('/api/billing/checkout', { next: '/app?upgraded=1#inbox' })}>{busy ? 'Opening checkout…' : 'Upgrade to Pro'}</button>}
-      {manage && <button className={pro ? styles.primary : styles.secondary} disabled={busy} onClick={() => open('/api/billing/portal')}>{busy ? 'Opening…' : 'Manage billing'}</button>}
+    <p><span className={pro ? styles.tierPro : styles.tierFree}>{pro ? 'Pro' : 'Free'}</span> {detail}</p>
+    {!plan.local && <div className={styles.options}>
+      {!pro && <a className={styles.primary} href="/upgrade?next=%2Fsettings">Upgrade to Pro · $5/mo</a>}
+      {plan.manage && <button className={pro ? styles.primary : styles.secondary} disabled={busy} onClick={portal}>{busy ? 'Opening…' : 'Manage billing'}</button>}
+      {pro && !plan.manage && !plan.comp && <a className={styles.secondary} href="/upgrade">View plan</a>}
     </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </section>

@@ -168,10 +168,8 @@ export default function StartClient({ initialUrl }: { initialUrl: string }) {
       }
       setPhase('live')
       if (services.plan === 'free') {
-        const r = await fetch('/api/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ next: '/app?upgraded=1&scan=1#inbox' }) })
-        const data = await r.json().catch(() => ({}))
-        if (!r.ok || !data.url) throw Error((data.error || 'Checkout is unavailable right now.') + ' Your setup is saved.')
-        location.href = data.url
+        // Setup is saved; monitoring starts once Pro is active.
+        location.href = '/upgrade?' + new URLSearchParams({ feature: 'Monitoring', next: '/app?upgraded=1&scan=1#inbox' })
         return
       }
       location.href = '/app?scan=1#inbox'
@@ -314,7 +312,7 @@ export default function StartClient({ initialUrl }: { initialUrl: string }) {
       <div className={styles.bar}>
         <button className={styles.secondary} onClick={() => { setPhase('website'); scrollTo(0, 0) }}>Back</button>
         <span>{!pro && <><s>$20</s> <b>$5/month</b> launch price · cancel any time · </>}{clean(profile.keywords).length ? 'First scan: ' + clean(profile.keywords).slice(0, 3).join(', ') : 'Add at least one buyer phrase'}</span>
-        <button className={styles.primary} disabled={saving || !clean(profile.keywords).length || !sources.length} onClick={goLive}>{saving ? (pro ? 'Starting…' : 'Opening checkout…') : pro ? 'Start monitoring' : 'Start monitoring · $5/mo'}</button>
+        <button className={styles.primary} disabled={saving || !clean(profile.keywords).length || !sources.length} onClick={goLive}>{saving ? (pro ? 'Starting…' : 'Saving…') : pro ? 'Start monitoring' : 'Start monitoring · $5/mo'}</button>
       </div>
       {error && <p className={styles.error} role="alert">{error}</p>}
     </main>}

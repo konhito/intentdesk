@@ -19,3 +19,8 @@ header .account-link:hover{background:var(--wash);color:var(--ink);text-decorati
  #pages{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:6px 0;padding:0}
  #pages button{padding:8px 4px}
 }
+header .plan-link{display:inline-flex;align-items:center;align-self:flex-start;min-height:32px;margin:18px 0 0 12px;padding:0 12px;border-radius:999px;background:var(--fox-soft,#f6d9c8);color:var(--fox-ink,#a8360f);font:500 12.5px/1 var(--mono,monospace);text-decoration:none;transition:background-color .2s,color .2s}
+header .plan-link:hover{background:var(--fox,#d9481a);color:#fff;text-decoration:none}
+header .plan-link.is-pro{background:var(--ink,#1b1915);color:var(--paper,#f3eee2)}
+header .plan-link[hidden]{display:none}
+@media(max-width:999px){header .plan-link{order:3;margin:0 0 6px 12px}}

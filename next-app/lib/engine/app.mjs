@@ -83,6 +83,11 @@ function go(name){
 async function api(path,data){
   const r=await fetch('/api/desk/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const value=await r.json().catch(()=>({error:r.status>=500?'The server took too long or failed ('+r.status+'). Try again in a minute.':'Unexpected response from the server ('+r.status+').'}))
+  if(r.status===402||value.upgrade){
+    const e=Error((value.error||'This needs Pro.')+' Upgrade for $5 a month.');e.upgrade=true
+    const s=document.querySelector('#status');if(s){s.replaceChildren(e.message+' ');const a=document.createElement('a');a.href=upgradeUrl('');a.textContent='See Pro →';s.append(a)}
+    throw e
+  }
   if(value.error) throw Error(value.error)
   if(!r.ok) throw Error('Request failed ('+r.status+'). Try again in a minute.')
   return value
@@ -140,17 +145,15 @@ $('#sub').value=state.sub||''
 // Free plan: Discover and Validate. Everything for finding customers needs Pro.
 const PRO_PAGES=['Setup','Inbox','Pipeline','Saved','Dismissed','Brand','Pulse','Weekly','Monitor']
 function locked(name){return services.plan==='free'&&PRO_PAGES.includes(name)}
-async function upgrade(next,trigger){
-  if(trigger){trigger.disabled=true;trigger.textContent='Opening checkout…'}
-  try{
-    const r=await fetch('/api/billing/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({next})})
-    const data=await r.json().catch(()=>({}))
-    if(!r.ok||!data.url) throw Error(data.error||'Checkout is unavailable right now.')
-    location.href=data.url
-  }catch(e){
-    if(trigger){trigger.disabled=false;trigger.textContent='Upgrade to Pro'}
-    $('#status').textContent=e.message
-  }
+const upgradeUrl=(feature,next=location.pathname+location.hash)=>'/upgrade?'+new URLSearchParams({feature,next:'/app?upgraded=1'+(next.includes('#')?next.slice(next.indexOf('#')):'')})
+function upgrade(feature){location.href=upgradeUrl(feature,'/app#'+feature.toLowerCase())}
+function planBadge(){
+  const link=$('#plan');if(!link) return
+  link.hidden=!services.cloud
+  const pro=services.plan==='pro'
+  link.textContent=pro?'Pro':'Free · Upgrade'
+  link.className='plan-link'+(pro?' is-pro':'')
+  link.href=pro?'/settings':upgradeUrl('')
 }
 function paywall(parent,name){
   const box=el(parent,'div',null,'panel paywall')
@@ -164,7 +167,7 @@ function paywall(parent,name){
   const list=el(box,'ul')
   for(const line of ['Conversation inbox with lead scores','AI reply drafts in your voice','Pipeline from first reply to won','Scheduled scans with Slack and Telegram alerts','Guided setup from your website']) el(list,'li',line)
   const row=el(box,'div',null,'tools')
-  const buy=button(row,'Upgrade to Pro',()=>upgrade('/app?upgraded=1#'+name.toLowerCase(),buy))
+  const buy=button(row,'Upgrade to Pro',()=>upgrade(name))
   buy.className='primary'
   button(row,'Keep exploring for free',()=>go('Discover'))
 }
@@ -224,6 +227,47 @@ function setup(){
   view.append($('#scan'))
   el(view,'small',Object.entries(services).map(([k,v])=>k+' '+(v?'configured':'needs key')).join('  ·  '))
 }
+// Pipeline drag and drop (desktop). The stage menu on each card covers keyboard and touch.
+const DRAG_TYPE='application/x-intentdesk-lead'
+let dragging=null
+function draggableCard(box,id){
+  if(!box) return
+  box.draggable=true
+  box.classList.add('draggable')
+  box.addEventListener('dragstart',e=>{
+    // Let people select text, use the menu or fields inside a card without starting a drag.
+    if(e.target!==box&&e.target.closest?.('select,input,textarea,button,summary,details[open]')){e.preventDefault();return}
+    dragging=id
+    e.dataTransfer.effectAllowed='move'
+    e.dataTransfer.setData(DRAG_TYPE,id)
+    e.dataTransfer.setData('text/plain',id)
+    requestAnimationFrame(()=>box.classList.add('is-dragging'))
+  })
+  box.addEventListener('dragend',()=>{
+    dragging=null
+    box.classList.remove('is-dragging')
+    document.querySelectorAll('.lane.is-over').forEach(l=>l.classList.remove('is-over'))
+  })
+}
+function dropLane(lane){
+  const accepts=e=>dragging!==null&&[...e.dataTransfer.types].includes(DRAG_TYPE)
+  lane.addEventListener('dragenter',e=>{if(accepts(e)){e.preventDefault();lane.classList.add('is-over')}})
+  lane.addEventListener('dragover',e=>{if(accepts(e)){e.preventDefault();e.dataTransfer.dropEffect='move';lane.classList.add('is-over')}})
+  lane.addEventListener('dragleave',e=>{if(!lane.contains(e.relatedTarget)) lane.classList.remove('is-over')})
+  lane.addEventListener('drop',e=>{
+    if(!accepts(e)) return
+    e.preventDefault()
+    lane.classList.remove('is-over')
+    const id=e.dataTransfer.getData(DRAG_TYPE)||dragging
+    dragging=null
+    const to=lane.dataset.stage
+    if(!id||!stages.includes(to)||(state.stage[id]||'New')===to) return
+    state.stage[id]=to
+    save()
+    render()
+    const s=$('#status');if(s) s.textContent='Moved to '+to+'.'
+  })
+}
 function card(parent,item,compact=false){
   const id=item.id
   const box=el(parent,'article')
@@ -231,7 +275,7 @@ function card(parent,item,compact=false){
   link(box,item)
   if(item.repository) el(box,'small',[item.repository+' #'+item.issueNumber,...(item.labels||[]).slice(0,3)].join(' · '))
   el(box,'strong',item.tier+' · '+item.score+'/100', 'score '+item.tier.split(' ')[0])
-  for(const tag of item.tags) el(box,'strong',tag)
+  for(const tag of item.tags||[]) el(box,'strong',tag)
   if(item.budget) el(box,'strong',item.budget)
   const area=compact?el(box,'details'):box
   if(compact) el(area,'summary','View lead')
@@ -488,6 +532,7 @@ function render(){
     }
   }
   view.replaceChildren()
+  planBadge()
   if(locked(page)) return paywall(view,page)
   if(feed){
     const slot=el(view,'div')
@@ -547,12 +592,20 @@ function render(){
     const actions=el(summary,'details')
     el(actions,'summary',due.length+' follow-ups due')
     for(const item of due) card(actions,item,true)
-    const grid=el(view,'div',null,'grid')
+    el(view,'small','Drag a card to another column, or change its stage from the menu on the card.','board-hint')
+    const grid=el(view,'div',null,'grid board')
     for(const stage of stages){
-      const lane=el(grid,'div',null,'lane')
+      const lane=el(grid,'section',null,'lane')
+      lane.dataset.stage=stage
+      lane.setAttribute('aria-label',stage)
       const items=all.filter(i=>(state.stage[i.id]||'New')===stage)
       el(lane,'h2',stage+' · '+items.length)
-      for(const item of items) card(lane,item,true)
+      if(!items.length) el(lane,'p','Drop a card here','lane-empty')
+      for(const item of items){
+        card(lane,item,true)
+        draggableCard(lane.lastElementChild,item.id)
+      }
+      dropLane(lane)
     }
     return
   }

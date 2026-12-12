@@ -7,7 +7,8 @@ export default function DeskClient() {
   useEffect(() => {
     if (started) return
     started = true
-    import('../../lib/engine/app.mjs').catch(() => {
+    import('../../lib/engine/app.mjs').catch((error) => {
+      console.error('Workspace failed to load', error)
       const status = document.querySelector('#status')
       if (status) status.textContent = 'Workspace failed to load. Refresh to retry.'
       document.querySelector('main > section .loading')?.remove()

@@ -137,3 +137,15 @@ nav .pro-tag{margin-left:auto;font:500 10px/1 var(--mono,monospace);font-style:n
 .paywall .price b{font:400 52px/1 var(--serif,Georgia),serif;letter-spacing:-.02em}
 .paywall .price span{color:var(--muted,#6b655a);font-size:14px}
 .paywall ul{margin:8px 0 18px;padding-left:20px;line-height:1.8}
+
+/* Pipeline drag and drop */
+.board .lane{display:flex;flex-direction:column;gap:10px;min-height:240px;transition:background-color .15s,box-shadow .15s}
+.board .lane.is-over{background:var(--fox-soft,#f6d9c8);box-shadow:inset 0 0 0 2px var(--fox,#d9481a)}
+.board .lane-empty{margin:0;padding:22px 12px;border:1.5px dashed var(--line,#d6cdb9);border-radius:14px;color:var(--muted,#6b655a);font-size:13px;text-align:center}
+.board .lane.is-over .lane-empty{border-color:var(--fox,#d9481a);color:var(--fox-ink,#a8360f)}
+.board article.draggable{cursor:grab}
+.board article.draggable:active{cursor:grabbing}
+.board article.is-dragging{opacity:.45;transform:scale(.98)}
+.board article.draggable a,.board article.draggable select,.board article.draggable summary{cursor:pointer}
+.board-hint{display:block;margin:-4px 0 10px;color:var(--muted,#6b655a)}
+@media (prefers-reduced-motion:reduce){.board .lane,.board article{transition:none}}

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 // Starts a Dodo Payments checkout for Pro and returns its URL.
 export async function POST(request: Request) {
   if (request.headers.get('origin') !== authOrigin()) return deskJson({ error: 'Invalid origin.' }, 403)
-  if (!hasDatabase() || !billingConfigured()) return deskJson({ error: 'Billing is not set up.' }, 503)
+  if (!hasDatabase() || !billingConfigured()) return deskJson({ error: 'Payments open soon. Your account stays on Free until then.' }, 503)
   const session = await getAuth().api.getSession({ headers: request.headers })
   if (!session) return deskJson({ error: 'Sign in to upgrade.' }, 401)
   try { await limit('billing:' + session.user.id, 10, 600) } catch { return deskJson({ error: 'Too many requests. Please try again later.' }, 429) }

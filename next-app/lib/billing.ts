@@ -35,12 +35,23 @@ async function subscription(userId: string): Promise<Row | null> {
   return rows[0] ?? null
 }
 
-// Without a database (local, single user) or without Dodo configured, nothing is locked.
-export async function planFor(userId: string): Promise<{ plan: Plan, status: string, billing: boolean, renews?: string, manage: boolean }> {
-  if (!hasDatabase() || !userId || !billingConfigured()) return { plan: 'pro', status: 'unmetered', billing: false, manage: false }
+export type PlanInfo = { plan: Plan, status: string, payments: boolean, renews?: string, manage: boolean, comp?: boolean, local?: boolean }
+
+// Local mode (no database, single user on this machine): nothing is locked.
+// Accounts: Free until a Dodo subscription is active. Emails in PRO_EMAILS get Pro without paying (owner, friends, testers).
+export async function planFor(userId: string): Promise<PlanInfo> {
+  const payments = billingConfigured()
+  if (!hasDatabase() || !userId) return { plan: 'pro', status: 'local', payments: false, manage: false, local: true }
   const row = await subscription(userId)
+  const manage = !!row?.customerId && payments
   const active = !!row && ACTIVE.has(row.status) && (!row.currentPeriodEnd || row.currentPeriodEnd.getTime() > Date.now() - 3 * 86400000)
-  return { plan: active ? 'pro' : 'free', status: row?.status || 'none', billing: true, renews: row?.currentPeriodEnd?.toISOString(), manage: !!row?.customerId }
+  if (active) return { plan: 'pro', status: row.status, payments, renews: row.currentPeriodEnd?.toISOString(), manage }
+  const comp = (process.env.PRO_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean)
+  if (comp.length) {
+    const email = (await db().$queryRaw<{ email: string }[]>`SELECT "email" FROM "user" WHERE "id"=${userId}`)[0]?.email?.toLowerCase()
+    if (email && comp.includes(email)) return { plan: 'pro', status: 'comp', payments, manage, comp: true }
+  }
+  return { plan: 'free', status: row?.status || 'none', payments, renews: row?.currentPeriodEnd?.toISOString(), manage }
 }
 
 export async function checkoutUrl(user: { id: string, email: string, name: string }, returnPath: string) {

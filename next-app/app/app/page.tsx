@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'IntentDesk · Research', robots: { i
 
 export default function Desk() {
   return <>
-    <header><a href="/"><b>◒ &nbsp; IntentDesk</b></a><button id="menu" type="button" aria-expanded="false" aria-controls="pages">Menu</button><nav id="pages"></nav><a className="account-link" href="/account">Account &amp; alerts</a></header>
+    <header><a href="/"><b>◒ &nbsp; IntentDesk</b></a><button id="menu" type="button" aria-expanded="false" aria-controls="pages">Menu</button><nav id="pages"></nav><a id="plan" className="plan-link" href="/upgrade" hidden>Free</a><a className="account-link" href="/account">Account &amp; alerts</a></header>
     <main><div id="modes" role="group" aria-label="Research mode"></div><h1></h1><p id="intent"></p>
       <form id="scan">
         <div className="row"><label>Product or idea<input id="offer" placeholder="What problem do you solve?" /></label>
