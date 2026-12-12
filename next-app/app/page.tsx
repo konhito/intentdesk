@@ -5,6 +5,7 @@ import './landing.css'
 
 
 const site = new URL(process.env.SITE_URL || 'https://intentdesk.tech')
+const shareImage = { url: new URL('/intentdesk-share.jpg', site), width: 1200, height: 630, alt: 'IntentDesk — Find people already asking for what you make.' }
 export const metadata: Metadata = {
   title: 'Find Leads on Reddit and X | IntentDesk Social Listening',
   description: 'Find people asking for product recommendations on Reddit, X and Hacker News. IntentDesk ranks leads by buying intent and helps you draft a personal reply.',
@@ -15,9 +16,9 @@ export const metadata: Metadata = {
     title: 'IntentDesk | Find customers already asking for you',
     description: 'Spot buying intent in public conversations, read the original post and decide who to reply to first.',
     url: site,
-    images: [{ url: new URL('/tour.jpg', site), alt: 'IntentDesk lead inbox preview' }],
+    images: [shareImage],
   },
-  twitter: { card: 'summary_large_image' },
+  twitter: { card: 'summary_large_image', images: [shareImage] },
 }
 
 export const viewport: Viewport = { themeColor: '#f3eee2' }

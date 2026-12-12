@@ -106,7 +106,7 @@ html:has(.landing){scroll-behavior:smooth;scroll-padding-top:24px}
 /* modes */
 .landing .modes{padding-bottom:clamp(88px,12vh,140px)}
 .landing .mode-list{list-style:none;margin:0;padding:0}
-.landing .mode-list li{display:grid;grid-template-columns:200px minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;padding:32px 0;border-bottom:1px solid var(--rule)}
+.landing .mode-list li{background:var(--paper);display:grid;grid-template-columns:200px minmax(0,1.25fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center;padding:32px 0;border-bottom:1px solid var(--rule)}
 .landing .mode-list img{mix-blend-mode:multiply;transition:transform .5s var(--ease)}
 .landing .mode-list li:hover img{transform:rotate(-3deg) scale(1.04)}
 .landing .mode-list h3{font-size:clamp(30px,3vw,44px)}
