@@ -1,12 +1,13 @@
 import {headers} from 'next/headers'
 import {getAuth,hasDatabase} from '../../lib/auth'
+import {accountNext} from '../../lib/destinations'
 import AccountForm from './account-form'
 import styles from './account.module.css'
 
 export const dynamic='force-dynamic'
 export const metadata={title:'Account | IntentDesk',robots:{index:false,follow:false},referrer:'no-referrer' as const}
 
-export default async function Account({searchParams}:{searchParams:Promise<{mode?:string;error?:string}>}){
+export default async function Account({searchParams}:{searchParams:Promise<{mode?:string;error?:string;next?:string}>}){
   const local=!hasDatabase()
   let unavailable=false
   let email:string|null=null
@@ -28,7 +29,7 @@ export default async function Account({searchParams}:{searchParams:Promise<{mode
       </>:unavailable?<><h1>Account unavailable</h1>
         <p>We couldn’t check your session. Try again in a moment.</p>
         <a href="/account" className={styles.primary}>Retry</a>
-      </>:<AccountForm signedIn={email} initial={typeof params.mode==='string'?params.mode:'login'} google={google} github={github} providerError={typeof params.error==='string'?params.error:''}/>}
+      </>:<AccountForm next={accountNext(params.next)} signedIn={email} initial={typeof params.mode==='string'?params.mode:'login'} google={google} github={github} providerError={typeof params.error==='string'?params.error:''}/>}
     </section>
   </main>
 }

@@ -1,3 +1,4 @@
+import { accountNext } from './destinations'
 import { PrismaClient, type Prisma } from '@prisma/client'
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { mailConfigured, sendAccountMail, type MailAction } from './mail'
@@ -151,7 +152,7 @@ export async function parseBody(req: Request): Promise<Record<string, unknown>> 
   } catch { throw new AuthError('Invalid request.') }
 }
 
-type Challenge = { email: string, userId?: string, name?: string, password?: string }
+type Challenge = { next?: string, email: string, userId?: string, name?: string, password?: string }
 const minutes = { verify: 60, consume: 15, reset: 20, code: 10 }
 const credential = (userId: string) => ({ providerId_accountId: { providerId:'credential', accountId:userId } })
 const passwordAccount = (userId: string, password: string) => ({
@@ -164,7 +165,7 @@ async function sendChallenge(action: MailAction, payload: Challenge) {
   const id = hash(token)
   await db().verification.create({ data: { id, identifier, value: JSON.stringify(payload), expiresAt } })
   try {
-    await sendAccountMail(authOrigin(), payload.email, action, token, minutes[action])
+    await sendAccountMail(authOrigin(), payload.email, action, token, minutes[action], payload.next)
   } catch {
     await db().verification.deleteMany({ where:{id} })
     throw new AuthError('Email delivery is unavailable. Please try again later.',503)
@@ -173,6 +174,7 @@ async function sendChallenge(action: MailAction, payload: Challenge) {
 
 async function startEmailFlow(action: string, body: Record<string,unknown>) {
   const email = normalizeEmail(body.email)
+  const next = accountNext(body.next)
   await limit('mail:' + email, 7, 900)
   if (!mailConfigured(authOrigin())) throw new AuthError('Account email delivery is not configured.',503)
   const user = await db().user.findUnique({ where:{email} })
@@ -180,16 +182,16 @@ async function startEmailFlow(action: string, body: Record<string,unknown>) {
     const name = cleanName(body.name)
     const password = await encodePassword(newPassword(body.password))
     // Do not reserve an email or create credentials until its owner proves control.
-    if (!user) await sendChallenge('verify', {email, name, password})
+    if (!user) await sendChallenge('verify', {email, name, password, next})
   } else if (action === 'resend' && !user) {
     const pending = await db().verification.findFirst({
       where:{identifier:'verify:' + email, expiresAt:{gt:new Date()}}, orderBy:{createdAt:'desc'},
     })
     if (pending) await sendChallenge('verify', JSON.parse(pending.value))
   } else if (user?.emailVerified) {
-    if (action === 'magic') await sendChallenge('consume', {email,userId:user.id})
+    if (action === 'magic') await sendChallenge('consume', {email,userId:user.id,next})
     if (action === 'code') await sendCode(email,user.id)
-    if (action === 'forgot') await sendChallenge('reset', {email,userId:user.id})
+    if (action === 'forgot') await sendChallenge('reset', {email,userId:user.id,next})
   }
   return success()
 }
@@ -310,7 +312,7 @@ async function login(body: Record<string,unknown>, req: Request) {
 
 export type OAuthProvider = 'google' | 'github'
 // Email must already be verified by the provider. Accounts are keyed by the provider's user id.
-export async function oauthSignIn(provider:OAuthProvider, profile:{id:string,email:string,name:string}, request:Request) {
+export async function oauthSignIn(provider:OAuthProvider, profile:{id:string,email:string,name:string}, request:Request, next:string) {
   const redirect = (path:string) => new Response(null,{status:303,headers:{...responseHeaders,Location:authOrigin()+path}})
   try {
     const email = normalizeEmail(profile.email)
@@ -332,13 +334,13 @@ export async function oauthSignIn(provider:OAuthProvider, profile:{id:string,ema
       }})
       return issueSession(tx,user.id,request)
     })
-    return setCookie(redirect('/app'),token)
+    return setCookie(redirect(next),token)
   } catch (error) {
-    return redirect('/account?error=' + (error instanceof AuthError && error.message === 'linked' ? 'exists' : provider))
+    return redirect('/account?error=' + (error instanceof AuthError && error.message === 'linked' ? 'exists' : provider) + '&next=' + encodeURIComponent(next))
   }
 }
-export const googleSignIn = (profile:{sub:string,email:string,name:string}, request:Request) =>
-  oauthSignIn('google', {id:profile.sub,email:profile.email,name:profile.name}, request)
+export const googleSignIn = (profile:{sub:string,email:string,name:string}, request:Request, next:string) =>
+  oauthSignIn('google', {id:profile.sub,email:profile.email,name:profile.name}, request, next)
 
 async function handle(request:Request) {
   const action = new URL(request.url).pathname.replace(/^\/api\/auth\//,'').replace(/\/$/,'')

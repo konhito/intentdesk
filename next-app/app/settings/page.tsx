@@ -13,7 +13,7 @@ export default async function Settings(){
   if(!hasDatabase())redirect('/account')
   let current
   try{current=await getAuth().api.getSession({headers:await headers()})}catch{redirect('/account')}
-  if(!current)redirect('/account')
+  if(!current)redirect('/account?next=/settings')
   const {user}=current
   let plan:Awaited<ReturnType<typeof planFor>>={plan:'free',status:'none',payments:false,manage:false}
   try{plan=await planFor(user.id)}catch{}

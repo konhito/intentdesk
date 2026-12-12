@@ -8,8 +8,7 @@ const $=s=>document.querySelector(s)
 // Signed in (cloud mode): the workspace lives in Postgres via /api/workspace.
 // Local mode: browser storage, as before.
 const cloud=await fetch('/api/workspace',{cache:'no-store'}).then(r=>r.json()).catch(()=>({mode:'local'}))
-if(cloud.mode==='cloud'&&!cloud.user){try{if(location.hash)sessionStorage.deskNext=location.hash}catch{}location.href='/account?next='+encodeURIComponent('/app'+location.hash);await new Promise(()=>{})}
-try{const next=sessionStorage.deskNext;delete sessionStorage.deskNext;if(next&&!location.hash&&/^#[a-z]+$/.test(next))history.replaceState(null,'','/app'+next)}catch{}
+if(cloud.mode==='cloud'&&!cloud.user){location.href='/account?next='+encodeURIComponent('/app'+location.search+location.hash);await new Promise(()=>{})}
 // Browser copy. In cloud mode it is tagged with its owner, so another account on this browser never imports it.
 const local=()=>{try{const d=JSON.parse(localStorage.desk||'{}');if(d.deskOwner&&d.deskOwner!==cloud.user?.id)return {};delete d.deskOwner;return d}catch{return {}}}
 // First visit with no search set up and no page asked for: start the guided setup.
@@ -710,7 +709,7 @@ if(new URLSearchParams(location.search).get('upgraded')==='1'){
     const next=await fetch('/api/desk/services',{cache:'no-store'}).then(r=>r.json()).catch(()=>null)
     if(next) Object.assign(services,next)
   }
-  $('#status').textContent=services.plan==='free'?'Payment received. Pro will switch on within a few minutes; refresh this page then.':'Pro is active. Welcome aboard.'
+  $('#status').textContent=services.plan==='free'?'Pro is not active yet. Check your payment status in Settings before trying again.':'Pro is active. Welcome aboard.'
   render()
 }
 if(new URLSearchParams(location.search).get('scan')==='1'){

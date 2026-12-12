@@ -44,11 +44,11 @@ function html(action: MailAction, link: string, code: string, minutes: number) {
 }
 
 // `secret` is a link token, or the 6-digit code for action "code".
-export async function sendAccountMail(origin: string, to: string, action: MailAction, secret: string, minutes: number) {
+export async function sendAccountMail(origin: string, to: string, action: MailAction, secret: string, minutes: number, next?: string) {
   const { subject, body } = copy[action]
   const code = action === 'code' ? secret : ''
   // Keep the credential in the fragment. Browser navigation never sends it to the server.
-  const link = code ? '' : origin + '/account?mode=' + action + '#token=' + secret
+  const link = code ? '' : origin + '/account?mode=' + action + (next && next !== '/app' ? '&next=' + encodeURIComponent(next) : '') + '#token=' + secret
   const text = [body, '', code || link, '',
     'This ' + (code ? 'code' : 'link') + ' works once and expires in ' + minutes + ' minutes.',
     'If you did not request this, please ignore this email.'].join('\n')

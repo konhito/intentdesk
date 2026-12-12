@@ -169,7 +169,7 @@ export default function LandingPage() {
                 <li>Pipeline from first reply to won</li>
                 <li>Scheduled scans with Slack and Telegram alerts</li>
               </ul>
-              <a className="cta" href="/start">Get Pro for $5</a>
+              <a className="cta" href="/upgrade">Get Pro for $5</a>
               <small>Cancel any time from your settings. Payments by Dodo Payments.</small>
             </article>
           </div>
