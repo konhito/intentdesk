@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IntentDesk tour (render source)</title>
+<!-- Render with: node video/render-tour.mjs  (writes public/tour.mp4 and public/tour.jpg) -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=block">
+<style>
+:root{--paper:#f3eee2;--paper-2:#ebe4d4;--card:#fbf8f1;--ink:#1b1915;--ink-2:#4d4840;--muted:#6b655a;--line:#d6cdb9;--wash:#e3dbc8;--fox:#d9481a;--fox-ink:#a8360f;--fox-soft:#f6d9c8;--blue:#1d3fb8;--blue-soft:#dbe1f6;--sun:#f5e6b8}
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden;background:var(--paper);color:var(--ink);font:400 15px/1.5 "Instrument Sans",sans-serif;-webkit-font-smoothing:antialiased}
+.serif{font-family:"Instrument Serif",serif;font-weight:400;letter-spacing:-.02em}
+.mono{font-family:"JetBrains Mono",monospace}
+#app{position:absolute;inset:0;display:grid;grid-template-columns:232px 1fr}
+aside{background:var(--paper-2);border-right:1px solid var(--line);padding:30px 18px}
+.logo{display:flex;align-items:center;gap:10px;font:600 21px/1 "Instrument Sans";letter-spacing:-.04em;margin:0 10px 26px}
+.ring{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,var(--fox) 0 4px,transparent 4.5px),radial-gradient(circle,transparent 0 6.5px,var(--ink) 7px 8.5px,transparent 9px),radial-gradient(circle,transparent 0 9.5px,var(--ink) 10px 11px,transparent 11.5px)}
+aside small{display:block;font:500 11px/1 "JetBrains Mono";color:var(--muted);letter-spacing:.04em;margin:20px 12px 8px}
+.item{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border-radius:10px;color:var(--ink-2);font-weight:500;font-size:14px}
+.item i{width:14px;height:14px;border:1.6px solid currentColor;border-radius:4px;opacity:.7}
+.item.on{background:var(--wash);color:var(--ink);font-weight:600}
+main{position:relative;padding:44px 48px}
+.view{position:absolute;inset:44px 48px 40px}
+h1{font:400 60px/1 "Instrument Serif";letter-spacing:-.025em}
+.sub{margin-top:10px;font:500 13px/1 "JetBrains Mono";color:var(--muted)}
+/* inbox */
+.cols{position:absolute;top:118px;left:0;right:0;bottom:0;display:grid;grid-template-columns:430px 1fr;gap:22px}
+.list{display:grid;align-content:start;gap:12px}
+.lead{position:relative;padding:16px 18px;background:var(--card);border-radius:16px;box-shadow:0 1px 0 var(--line),0 18px 40px -32px rgb(27 25 21/.45)}
+.lead.sel{box-shadow:0 0 0 2px var(--ink),0 18px 40px -26px rgb(27 25 21/.5)}
+.src{display:flex;align-items:center;gap:8px;font:500 12px/1 "JetBrains Mono";color:var(--muted)}
+.src img{width:16px;height:16px}
+.src span:last-child{margin-left:auto}
+.lead b{display:block;margin-top:9px;font-weight:600;font-size:16px;letter-spacing:-.01em}
+.lead p{margin-top:4px;color:var(--ink-2);font-size:14px}
+.pill{display:inline-block;margin-top:10px;padding:2px 9px;border-radius:99px;font:500 11.5px/1.6 "JetBrains Mono"}
+.hot{background:var(--fox-soft);color:var(--fox-ink)}.warm{background:var(--sun);color:#6b4a00}.low{background:var(--wash);color:var(--ink-2)}
+.detail{align-self:start;position:relative;background:var(--card);border-radius:20px;padding:28px 32px 84px;box-shadow:0 1px 0 var(--line),0 30px 60px -40px rgb(27 25 21/.5);overflow:hidden}
+.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted)}
+.empty .serif{font-size:30px;color:var(--ink-2)}
+.dcontent h2{margin-top:14px;font:400 38px/1.05 "Instrument Serif";letter-spacing:-.02em}
+.dcontent .body{margin-top:12px;font-size:17px;line-height:1.55}
+mark{background:none;padding:0 2px;border-radius:3px}
+.m1{background:var(--fox-soft)}.m2{background:var(--blue-soft)}.m3{background:var(--sun)}
+.notes{display:flex;gap:10px;margin-top:16px}
+.note{padding:10px 14px;border-radius:12px;background:var(--paper-2);font-size:14px;font-weight:500}
+.note span{display:block;font:500 11px/1.3 "JetBrains Mono";color:var(--muted)}
+.reply{margin-top:18px;padding:16px 18px;border-radius:14px;background:var(--ink);color:var(--paper);min-height:104px}
+.reply span{display:block;font:500 11px/1.3 "JetBrains Mono";color:#b9b2a3;margin-bottom:6px}
+.reply p{font-size:16px;line-height:1.55}
+.caret{display:inline-block;width:2px;height:18px;background:var(--fox);vertical-align:-3px;margin-left:1px}
+.btns{display:flex;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:99px;font-weight:600;font-size:15px}
+.btn.out{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.btn.ink{background:var(--ink);color:var(--paper)}
+.toast{position:absolute;left:50%;bottom:26px;translate:-50% 0;padding:12px 18px;border-radius:12px;background:var(--ink);color:var(--paper);font:500 13px/1 "JetBrains Mono";white-space:nowrap;box-shadow:0 18px 40px -20px rgb(27 25 21/.7)}
+/* pipeline */
+.lanes{position:absolute;top:118px;left:0;right:0;bottom:0}
+.lane{position:absolute;top:0;height:520px;width:272px;padding:16px 12px;border-radius:20px;background:var(--paper-2)}
+.lane h3{font:400 24px/1 "Instrument Serif";padding:2px 6px 0}
+.lane h3 em{font:500 13px/1 "JetBrains Mono";font-style:normal;color:var(--muted);margin-left:6px}
+.pcard{position:absolute;left:12px;width:248px;height:132px;padding:14px 16px;background:var(--card);border-radius:14px;box-shadow:0 1px 0 var(--line),0 14px 30px -24px rgb(27 25 21/.5)}
+.pcard b{display:block;margin-top:8px;font-weight:600;font-size:14.5px;line-height:1.35}
+.pcard .pill{margin-top:8px}
+.win{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:99px;background:var(--fox);color:#fff;font:500 11.5px/1.6 "JetBrains Mono"}
+#mover{z-index:5}
+/* overlay + cursor */
+#veil{position:absolute;inset:0;background:rgb(243 238 226/.9);display:grid;place-content:center;text-align:center;z-index:20}
+#veil .serif{font-size:96px;line-height:.98}
+#veil em{color:var(--fox)}
+#veil .mono{margin-top:22px;font-size:15px;color:var(--muted)}
+#cursor{position:absolute;left:0;top:0;width:26px;height:26px;z-index:30;transform-origin:4px 3px}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <div class="logo"><span class="ring"></span>IntentDesk</div>
+    <small>RESEARCH</small>
+    <div class="item"><i></i>Discover</div><div class="item"><i></i>Validate</div>
+    <small>ACQUIRE</small>
+    <div class="item"><i></i>Setup</div>
+    <div class="item" id="nav-inbox"><i></i>Inbox</div>
+    <div class="item" id="nav-pipe"><i></i>Pipeline</div>
+    <div class="item"><i></i>Saved</div>
+    <small>REPORTS</small>
+    <div class="item"><i></i>Weekly</div><div class="item"><i></i>Monitor</div>
+  </aside>
+  <main>
+    <section class="view" id="inbox">
+      <h1>Conversation inbox</h1>
+      <p class="sub">18 matches across 4 sources · sorted by intent</p>
+      <div class="cols">
+        <div class="list">
+          <article class="lead" id="lead1"><div class="src"><img src="../public/reddit.svg" alt="">r/SaaS<span>2 min</span></div><b>Looking for a better uptime monitor</b><p>Our current tool just doubled its price.</p><span class="pill hot">Intent 92</span></article>
+          <article class="lead"><div class="src"><img src="../public/ycombinator.svg" alt="">Hacker News<span>12 min</span></div><b>What do you use for status pages?</b><p>We need something simple for our team.</p><span class="pill hot">Intent 81</span></article>
+          <article class="lead"><div class="src"><img src="../public/x.svg" alt="">@nora_builds<span>23 min</span></div><b>Switching away from our current stack</b><p>Need alerts before customers report it.</p><span class="pill warm">Intent 64</span></article>
+          <article class="lead"><div class="src"><img src="../public/github.svg" alt="">GitHub<span>31 min</span></div><b>Feature request: incident history</b><p>Would love to export a timeline as CSV.</p><span class="pill low">Intent 58</span></article>
+        </div>
+        <div class="detail">
+          <div class="empty" id="empty"><p class="serif">Pick a conversation</p><p class="mono" style="font-size:13px;margin-top:8px">Highest intent first</p></div>
+          <div class="dcontent" id="dcontent">
+            <div class="src"><img src="../public/reddit.svg" alt="">r/SaaS · posted 2 min ago<span class="pill hot" style="margin:0">Intent 92</span></div>
+            <h2>Looking for a better uptime monitor</h2>
+            <p class="body">Our current tool just <mark class="m1">doubled its price</mark>. We need <mark class="m2">Slack alerts and a public status page</mark> for <mark class="m3">under $30 a month</mark>. What would you recommend?</p>
+            <div class="notes"><div class="note"><span>Why it fits</span>Switching after a price rise</div><div class="note"><span>Budget</span>About $30 a month</div></div>
+            <div class="reply" id="reply"><span>Suggested reply</span><p><span id="typed" style="display:inline;font:inherit;color:inherit;margin:0"></span><i class="caret" id="caret"></i></p></div>
+            <div class="btns"><span class="btn out">Open discussion</span><span class="btn ink" id="copy">Copy reply</span></div>
+          </div>
+          <div class="toast" id="toast">Copied. Post it from your own account.</div>
+        </div>
+      </div>
+    </section>
+    <section class="view" id="pipe">
+      <h1>Pipeline</h1>
+      <p class="sub" id="pipesub">0 won · $0 recorded this month</p>
+      <div class="lanes" id="lanes">
+        <div class="lane" style="left:0"><h3>New<em id="c0">3</em></h3>
+          <div class="pcard" data-lane="0" data-slot="1"><div class="src"><img src="../public/ycombinator.svg" alt="">Hacker News</div><b>What do you use for status pages?</b><span class="pill hot">Intent 81</span></div>
+          <div class="pcard" data-lane="0" data-slot="2"><div class="src"><img src="../public/github.svg" alt="">GitHub</div><b>Feature request: incident history</b><span class="pill low">Intent 58</span></div>
+        </div>
+        <div class="lane" style="left:286px"><h3>Contacted<em id="c1">1</em></h3>
+          <div class="pcard" data-lane="1" data-slot="1"><div class="src"><img src="../public/x.svg" alt="">@nora_builds</div><b>Switching away from our current stack</b><span class="pill warm">Intent 64</span></div>
+        </div>
+        <div class="lane" style="left:572px"><h3>Talking<em id="c2">1</em></h3>
+          <div class="pcard" data-lane="2" data-slot="1"><div class="src"><img src="../public/reddit.svg" alt="">r/devops</div><b>Cheaper alternative for on-call alerts?</b><span class="pill warm">Intent 73</span></div>
+        </div>
+        <div class="lane" style="left:858px"><h3>Won<em id="c3">0</em></h3></div>
+        <div class="pcard" id="mover"><div class="src"><img src="../public/reddit.svg" alt="">r/SaaS<span id="moverTag"></span></div><b>Looking for a better uptime monitor</b><span class="pill hot">Intent 92</span><span class="win" id="won">Won · $29/mo</span></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="veil"><p class="serif">One post.<br><em>One new customer.</em></p><p class="mono">Found, answered and tracked in IntentDesk</p></div>
+<svg id="cursor" viewBox="0 0 26 26"><path d="M4 3 L4 21 L9 16.5 L12.5 24 L15.5 22.7 L12 15.3 L19 15.3 Z" fill="#1b1915" stroke="#fbf8f1" stroke-width="1.6" stroke-linejoin="round"/></svg>
+<script>
+const $=id=>document.getElementById(id)
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
+const out=x=>1-Math.pow(1-x,3)
+const io=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2
+const seg=(t,a,b,e=io)=>e(clamp((t-a)/(b-a)))
+const mix=(a,b,k)=>a+(b-a)*k
+const REPLY='How many endpoints do you monitor? Some plans charge per check, so the interval can matter more than the number of sites.'
+const LANE_X=[0,286,572,858], SLOT_Y=s=>56+s*144, PIPE_TOP=44+118, MAIN_X=232+48
+// cursor path: [time, x, y] in page px; linear-eased between keys
+const KEYS=[[0,1180,760],[.25,1180,760],[.75,470,300],[1.7,470,300],[2.1,860,640],[3.55,860,640],[3.95,1040,768],[4.15,1040,768],[4.4,120,290],[4.75,120,290],
+  [4.95,420,360],[5.15,420,360],[5.8,706,360],[6.3,706,360],[6.95,992,360],[8.5,992,360],[9.15,1278,360],[9.6,1278,360],[10.6,1180,760],[11,1180,760]]
+function cursorAt(t){for(let i=0;i<KEYS.length-1;i++){const[a,x1,y1]=KEYS[i],[b,x2,y2]=KEYS[i+1];if(t>=a&&t<=b){const k=io(clamp((t-a)/(b-a)));return[mix(x1,x2,k),mix(y1,y2,k)]}}return KEYS.at(-1).slice(1)}
+const CLICKS=[.8,4.05,4.55,5.15,6.3,8.5]
+// lane of the moving card over time: [start, end, fromLane, toLane]
+const MOVES=[[5.15,5.8,0,1],[6.3,6.95,1,2],[8.5,9.15,2,3]]
+window.render=function(t){
+  // views
+  const toPipe=seg(t,4.55,4.95,out), back=seg(t,10.45,10.95)
+  $('inbox').style.opacity=clamp(1-toPipe+back)
+  $('inbox').style.transform=`translateY(${-12*toPipe*(1-back)}px)`
+  $('pipe').style.opacity=clamp(toPipe-back)
+  $('pipe').style.transform=`translateY(${14*(1-toPipe)}px)`
+  $('nav-inbox').classList.toggle('on',t<4.55||t>=10.7)
+  $('nav-pipe').classList.toggle('on',t>=4.55&&t<10.7)
+  // inbox selection + detail
+  const sel=t>=.8&&t<10.7
+  $('lead1').classList.toggle('sel',sel)
+  const d=seg(t,.85,1.35,out)
+  $('empty').style.opacity=1-d
+  $('dcontent').style.opacity=d
+  $('dcontent').style.transform=`translateY(${(1-d)*16}px)`
+  const n=Math.round(REPLY.length*seg(t,2.15,3.55,x=>x))
+  $('typed').textContent=REPLY.slice(0,n)
+  $('caret').style.opacity=(t>2.05&&t<3.9&&(n<REPLY.length||Math.floor(t*2.5)%2===0))?1:0
+  const copied=t>=4.05
+  $('copy').textContent=copied?'Copied ✓':'Copy reply'
+  $('copy').style.background=copied?'var(--fox)':'var(--ink)'
+  $('copy').style.color=copied?'#fff':'var(--paper)'
+  const toast=seg(t,4.08,4.3,out)*(1-seg(t,4.5,4.65))
+  $('toast').style.opacity=toast
+  $('toast').style.transform=`translateY(${(1-toast)*10}px)`
+  // pipeline: moving card
+  let lane=0,x=LANE_X[0],y=SLOT_Y(0),drag=0
+  for(const[a,b,f,to]of MOVES){if(t>=b){lane=to;x=LANE_X[to]}else if(t>a){const k=seg(t,a,b);x=mix(LANE_X[f],LANE_X[to],k);drag=Math.sin(Math.PI*clamp((t-a)/(b-a)));lane=-1}}
+  const lift=drag
+  const mv=$('mover')
+  mv.style.transform=`translate(${x+12-12}px,${y-6*lift}px) rotate(${-2.5*lift}deg) scale(${1+.03*lift})`
+  mv.style.left='12px';mv.style.top='0px'
+  mv.style.boxShadow=`0 1px 0 var(--line),0 ${14+24*lift}px ${30+30*lift}px -${24-6*lift}px rgb(27 25 21/${.5+.2*lift})`
+  // presence of the moving card in each lane pushes other cards down
+  const pres=[1-seg(t,5.15,5.5),seg(t,5.5,5.8)-seg(t,6.3,6.6),seg(t,6.65,6.95)-seg(t,8.5,8.8),seg(t,8.85,9.15)]
+  document.querySelectorAll('.pcard[data-lane]').forEach(c=>{const l=+c.dataset.lane,s=+c.dataset.slot;c.style.top=SLOT_Y(s-1+pres[l])+'px'})
+  const counts=[2+(t<5.4?1:0),1+(t>=5.6&&t<6.5?1:0),1+(t>=6.8&&t<8.7?1:0),t>=9?1:0]
+  counts.forEach((c,i)=>$('c'+i).textContent=c)
+  $('moverTag').textContent=t>=6.95&&t<9?'replied 2h ago':''
+  const won=seg(t,9.15,9.4,out)
+  $('won').style.opacity=won;$('won').style.transform=`scale(${.6+.4*won})`
+  $('pipesub').textContent=t>=9.2?'1 won · $29 a month recorded this month':'0 won · $0 recorded this month'
+  // closing line
+  const v=seg(t,9.55,9.95,out)*(1-seg(t,10.45,10.8))
+  $('veil').style.opacity=v
+  $('veil').firstElementChild.style.transform=`translateY(${(1-seg(t,9.55,10.1,out))*24}px)`
+  // cursor
+  const[cx,cy]=cursorAt(t)
+  const press=CLICKS.reduce((m,c)=>Math.max(m,1-Math.abs(t-c)/.08),0)
+  const c=$('cursor');c.style.transform=`translate(${cx}px,${cy}px) scale(${1-.18*clamp(press)})`
+  c.style.opacity=1-v
+}
+render(0)
+</script>
+</body>
+</html>

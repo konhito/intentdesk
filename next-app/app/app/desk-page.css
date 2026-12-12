@@ -1,0 +1,21 @@
+nav button svg{width:17px;height:17px;stroke-width:1.7;vertical-align:-4px;margin-right:10px}
+.starter{display:flex;align-items:center;justify-content:space-between;gap:4%;padding:24px 3%;max-width:980px}
+.starter h2{font-size:clamp(28px,2.8vw,40px);line-height:1.05;max-width:20ch;margin:0}
+.starter p{max-width:47ch;line-height:1.6;color:var(--ink-2)}
+.research-art{width:34%;max-width:300px;mix-blend-mode:multiply}
+.examples{display:flex;gap:4px 16px;flex-wrap:wrap;margin:12px 0}
+.examples button{font-weight:600;padding:7px 0;color:var(--blue);background:none;border:0;border-radius:0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;text-decoration-color:color-mix(in srgb,var(--blue) 35%,transparent)}
+.examples button:hover:enabled{color:var(--blue);text-decoration-color:var(--blue)}
+@media(max-width:650px){.starter{padding:14px 2%;flex-direction:column;align-items:start}.research-art{align-self:center;width:55%}.examples button{min-height:40px}nav button svg{margin-right:5px}}
+
+#menu{display:none}
+header .account-link{display:inline-flex;align-items:center;min-height:40px;margin-top:18px;padding:0 13px;border-radius:10px;color:var(--ink-2);font-size:14px;font-weight:500}
+header .account-link:hover{background:var(--wash);color:var(--ink);text-decoration:none}
+@media(max-width:999px){header .account-link{order:3;margin:0 0 6px}}
+@media(max-width:999px){
+ header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-block:10px}
+ #menu{display:block;min-height:40px}
+ #menu[aria-expanded=false]+nav{display:none}
+ #pages{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:6px 0;padding:0}
+ #pages button{padding:8px 4px}
+}

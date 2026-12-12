@@ -1,0 +1,20 @@
+# Secrets: every env file except the examples
+.env*
+!.env.example
+**/.env*
+!**/.env.example
+
+# Dependencies and builds
+node_modules/
+.next/
+*.tsbuildinfo
+*.log
+
+# Local data: database files and previewed account emails (contain sign-in codes and links)
+/local-db/
+next-app/local-db/data/
+next-app/local-db/mail/
+alerts.sqlite*
+
+# Personal editor and agent settings
+.claude/settings.local.json

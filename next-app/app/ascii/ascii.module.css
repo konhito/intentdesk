@@ -1,0 +1,23 @@
+.studio{min-height:100dvh;background:#101016;color:#f5f5fb;padding:clamp(16px,4vw,58px);font:15px/1.5 system-ui,sans-serif}
+.studio *{box-sizing:border-box}
+.wrap{max-width:1370px;margin:auto}
+.title,.bar,.tabs{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.title{margin-bottom:24px}
+.title h1{font-size:clamp(28px,4vw,49px);letter-spacing:-.06em;margin:0}
+.title a{color:#bbb8d2}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,290px);gap:24px;align-items:start}
+.preview{background:#080812;border-radius:15px;overflow:hidden}
+.preview canvas{display:block;width:100%;height:auto}
+.bar{background:#1a1a23;padding:14px;color:#bcbccc;font:13px monospace;flex-wrap:wrap}
+.controls{display:grid;gap:18px;padding:20px;background:#1a1a23;border-radius:15px}
+.controls h2,.controls p{margin:0;font-size:14px;overflow-wrap:anywhere}
+.controls p{color:#aeaec0;font-size:13px}
+.controls label{display:grid;gap:8px;min-width:0}
+.studio button,.studio select,.studio input{font:inherit;color:inherit;cursor:pointer;max-width:100%;min-width:0;accent-color:#b8a1ff}
+.studio button,.studio select,.studio input::file-selector-button{appearance:auto;border:1px solid #40404f;background:#272735;color:#fff;padding:9px 12px;border-radius:9px;cursor:pointer}
+.studio input{width:100%}
+.studio button:hover,.studio select:hover{border-color:#cfbeff}
+.tabs button{flex:1;padding-inline:5px}
+.tabs button[aria-pressed=true]{background:#d2c3ff;color:#171222;font-weight:600}
+@media(max-width:840px){.workspace{grid-template-columns:minmax(0,1fr)}.bar{padding:10px}.bar button{padding:8px}}
+
