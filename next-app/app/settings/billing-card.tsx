@@ -26,7 +26,7 @@ export default function BillingCard(plan: PlanInfo) {
     : pro ? '$5 a month' + (plan.status === 'cancelled' && date ? ' · cancelled, active until ' + date : date ? ' · renews ' + date : '') + (plan.status === 'past_due' ? ' · payment needs attention' : '')
     : 'Discover and Validate. Upgrade for the lead inbox, reply drafts, pipeline, scheduled scans and alerts.'
   return <section aria-labelledby="plan-title">
-    <h2 id="plan-title">Plan{plan.test && ' � Test mode'}</h2>
+    <h2 id="plan-title">Plan{plan.test && ' · Test mode'}</h2>
     <p><span className={pro ? styles.tierPro : styles.tierFree}>{pro ? 'Pro' : 'Free'}</span> {detail}</p>
     {!plan.local && <div className={styles.options}>
       {!pro && <a className={styles.primary} href="/upgrade?next=%2Fsettings">Upgrade to Pro · $5/mo</a>}

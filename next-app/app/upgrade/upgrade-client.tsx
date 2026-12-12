@@ -44,7 +44,7 @@ export default function UpgradeClient({ plan, next, feature, email }: { plan: Pl
         <p className={styles.amount}><s aria-label="Regular price 20 dollars">$20</s><b>$5</b><span>per month</span></p>
         <ul>{PRO.map(x => <li key={x}>{x}</li>)}</ul>
         {pro ? <a className={styles.primary} href={next}>Continue</a>
-          : plan.payments ? <button className={styles.primary} onClick={checkout} disabled={busy}>{busy ? 'Opening secure checkout…' : plan.test ? 'Test checkout � No real charge' : 'Upgrade for $5 a month'}</button>
+          : plan.payments ? <button className={styles.primary} onClick={checkout} disabled={busy}>{busy ? 'Opening secure checkout…' : plan.test ? 'Test checkout · No real charge' : 'Upgrade for $5 a month'}</button>
           : <p className={styles.soon} role="status">Payments open soon. Your account is saved and will stay on Free until then.</p>}
         <small>{pro && plan.comp ? 'Complimentary Pro on this account.' : 'Cancel any time from Settings. Secure checkout by Dodo Payments.'}</small>
         {error && <p className={styles.error} role="alert">{error}</p>}
