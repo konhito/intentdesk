@@ -1,3 +1,4 @@
+import { alertCandidates, buyerSignal } from './engine/ranking.mjs'
 import { Pool } from 'pg'
 import { planFor } from './billing'
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -32,7 +33,7 @@ type State = {
   minutes:number;query:string;latest:null|{items:Item[];failed?:string[];alerts?:string[]};
   nextRun:string|null;lastRun:string|null;error:string;pricingUrls:string[];
   snapshots:Record<string,{copy:string;date:string;url:string}[]>;history:Item[];
-  dailyEmail?:boolean;emailNext?:string|null
+  freshBuyers?:boolean;dailyEmail?:boolean;emailNext?:string|null
   weeklyTelegram:boolean;digestNext:string|null;digestLast:string|null;digestError:string
 }
 const week=7*86400000
@@ -87,23 +88,29 @@ async function send(keys:Keys,channel:string,text:string){
 function itemLink(item:Item){
   return item.link?.startsWith('https://')?item.link:'https://news.ycombinator.com/item?id='+encodeURIComponent(item.id)
 }
-export async function deliverAlerts(id:string,items:unknown[],channels:string[]):Promise<string[]>{
+export async function deliverAlerts(id:string,items:unknown[],channels:string[],prefs?:unknown,fresh=false):Promise<string[]>{
   if(!channels.length)return []
   const keys=await credentials(id)
   const pool=await sql()
+  if(prefs===undefined){
+    prefs=(await db().workspace.findUnique({where:{userId:id},select:{data:true}}))?.data??null
+    const settings=await monitor(id)
+    fresh='freshBuyers' in settings&&settings.freshBuyers===true
+  }
+  const candidates=alertCandidates(items,prefs,fresh)
   const messages:string[]=[]
   for(const channel of new Set(channels)){
     if(channel!=='Slack'&&channel!=='Telegram')continue
     if(channel==='Slack'?!keys.slack:!keys.token||!keys.chat){messages.push(channel+' requires setup');continue}
     let sent=0
-    for(const item of items as Item[]){
+    for(const item of candidates as Item[]){
       const age=Date.now()-Date.parse(item.date)
       if(!(item.id&&age>=0&&age<week&&item.score>=70)||item.tags?.includes('Objection'))continue
       const post=(item.source||'HN')+':'+item.id
       const claimed=await pool.query('INSERT INTO signal_sent(owner,channel,post) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',[id,channel,post])
       if(!claimed.rowCount)continue
       try{
-        await send(keys,channel,[item.score+'/100 · '+item.title.slice(0,180),item.excerpt?.slice(0,360),item.reply?'Suggested reply · '+item.reply.slice(0,600):'',itemLink(item)].filter(Boolean).join('\n'))
+        await send(keys,channel,[fresh?'Buying intent · '+buyerSignal(item)+' · '+(item.source||'HN'):'',item.score+'/100 · '+item.title.slice(0,180),item.excerpt?.slice(0,360),item.reply?'Suggested reply · '+item.reply.slice(0,600):'',itemLink(item)].filter(Boolean).join('\n'))
         if(++sent===5)break
       }catch{
         await pool.query('DELETE FROM signal_sent WHERE owner=$1 AND channel=$2 AND post=$3',[id,channel,post])
@@ -123,6 +130,13 @@ export async function monitor(id:string,input?:Partial<State>){
   const params=new URLSearchParams(input.query??previous.query)
   if(!Number.isInteger(minutes)||minutes<0||minutes>43200)return {error:'Choose an interval from 0 to 43200 minutes.'}
   if(minutes&&!params.get('q')?.trim())return {error:'Add a keyword first.'}
+  const freshBuyers=minutes>0&&input.freshBuyers===true
+  if(freshBuyers){
+    if(minutes!==5)return {error:'Fast buyer alerts require a five-minute interval.'}
+    const connected=await notificationStatus(id)
+    if(!params.getAll('alert').some(c=>c==='Slack'&&connected.Slack||c==='Telegram'&&connected.Telegram))
+      return {error:'Connect Slack or Telegram in Settings and select it in Setup first.'}
+  }
   const query=params.toString()
   const pricingUrls=[...new Set(input.pricingUrls??previous.pricingUrls)].filter(Boolean)
   if(pricingUrls.length>10||pricingUrls.some(url=>!/^https:\/\/[^\s@]+$/.test(url)))return {error:'Use up to 10 public HTTPS URLs.'}
@@ -133,7 +147,7 @@ export async function monitor(id:string,input?:Partial<State>){
   const dailyEmail=minutes>0&&(input.dailyEmail??previous.dailyEmail)===true
   if(dailyEmail&&minutes>1440)return {error:'Choose a scan interval of one day or less for email.'}
   const emailNext=dailyEmail?(previous.emailNext||new Date(Date.now()+86400000).toISOString()):null
-  const state={...(reset?empty:previous),dailyEmail,emailNext,minutes,query,nextRun,weeklyTelegram,error:'',pricingUrls,
+  const state={...(reset?empty:previous),freshBuyers,dailyEmail,emailNext,minutes,query,nextRun,weeklyTelegram,error:'',pricingUrls,
     digestNext:weeklyTelegram?(!reset&&previous.digestNext||new Date(Date.now()+week).toISOString()):null,
     snapshots:Object.fromEntries(pricingUrls.map(url=>[url,previous.snapshots[url]||[]]))}
   await pool.query(`INSERT INTO signal_monitor(owner,state,due) VALUES ($1,$2,$3)
@@ -159,7 +173,7 @@ async function run(id:string,state:State,lease:string){
     data.items=data.items.filter(wanted)
     state.history=state.history.filter(wanted)
     if(!await current())return
-    state.latest={items:data.items.slice(0,400),failed:data.failed||[],alerts:await deliverAlerts(id,data.items,channels)}
+    state.latest={items:data.items.slice(0,400),failed:data.failed||[],alerts:await deliverAlerts(id,data.items,channels,prefs??null,state.freshBuyers)}
     errors.push(...(data.failed||[]))
     const recent=new Map<string,Item>()
     for(const row of [...state.history,...data.items] as Item[]){

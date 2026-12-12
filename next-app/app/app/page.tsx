@@ -16,7 +16,7 @@ export default function Desk() {
         <details><summary id="summary">Sources and alerts</summary>
           <div id="sources"></div><small>GitHub Issues accepts plain keywords. Use the original issue to review project context.</small>
           <label>Subreddits · up to 5<input id="sub" pattern="[A-Za-z0-9_, /]*" placeholder="Parenting, Mommit · blank guesses from the term" /></label>
-          <div id="alerts"></div><small>Alerts include a draft for up to five new matches per scan scoring 70+ in the last seven days. You send every public reply yourself.</small></details></form>
+          <div id="alerts"></div><small>Get up to five new matches per scan scoring 70+ from the last seven days. Fast buyer alerts in Monitor narrow manual and scheduled alerts to buying signals from the last hour. You send every public reply yourself.</small></details></form>
       <div id="status" role="status"></div><section>
         <div className="loading" role="status" aria-busy="true"><p className="loading-label">Loading workspace…</p>
           {[0, 1, 2].map(i => <div className="bone-card" aria-hidden="true" key={i}><span className="bone" style={{ width: '38%' }} /><span className="bone" style={{ width: '92%' }} /><span className="bone" style={{ width: '71%' }} /></div>)}

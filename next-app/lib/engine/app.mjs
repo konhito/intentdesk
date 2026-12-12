@@ -1,3 +1,4 @@
+import {workspaceRanker,buyerSignal} from './ranking.mjs'
 import {ideaTerms} from './idea.mjs'
 import {research} from './research.mjs'
 
@@ -274,6 +275,8 @@ function card(parent,item,compact=false){
   link(box,item)
   if(item.repository) el(box,'small',[item.repository+' #'+item.issueNumber,...(item.labels||[]).slice(0,3)].join(' · '))
   el(box,'strong',item.tier+' · '+item.score+'/100', 'score '+item.tier.split(' ')[0])
+  if(buyerSignal(item)) el(box,'strong','Buying intent · Last hour')
+  if(item.adjustment) el(box,'small','Workspace feedback '+(item.adjustment>0?'+':'')+item.adjustment+' · Similar leads for '+item.term)
   for(const tag of item.tags||[]) el(box,'strong',tag)
   if(item.budget) el(box,'strong',item.budget)
   const area=compact?el(box,'details'):box
@@ -329,7 +332,7 @@ function card(parent,item,compact=false){
     button(actions,state[key][id]?'Restore':label,()=>{
       const restore=state[key][id]
       delete state.saved[id];delete state.hidden[id]
-      if(!restore) state[key][id]=item
+      if(!restore) state[key][id]=state.history[id]||state.items.find(row=>row.id===id)||item
       save();render()
     })
   }
@@ -355,8 +358,22 @@ async function monitoring(){
   el(panel,'p','Next configuration · '+searchParams().get('q')+' / '+searchParams().getAll('source').join(', ')+' / Alerts: '+(searchParams().getAll('alert').join(', ')||'off'))
   el(panel,'small','Runs while this server is online. Saving uses the current search and selected alerts.')
   const minutes=el(panel,'select')
-  for(const m of [0,15,60,360,1440]) minutes.add(new Option(m?m+' min':'Off',m))
+  for(const m of [0,5,15,60,360,1440]) minutes.add(new Option(m?m+' min':'Off',m))
   minutes.value=current.minutes
+  minutes.ariaLabel='Scan interval'
+  const freshLabel=el(panel,'label',null,'digest')
+  const fresh=el(freshLabel,'input')
+  fresh.type='checkbox'
+  fresh.checked=!!current.freshBuyers
+  freshLabel.append(' Fast buyer alerts · Check every 5 minutes')
+  el(panel,'small','Only alert on posts under an hour old scoring 70+ that mention a budget, switching or a request for options. Select Slack or Telegram in Setup. Frequent scans increase source and AI usage.')
+  let previousInterval=current.freshBuyers?'15':minutes.value
+  fresh.onchange=()=>{
+    if(fresh.checked&&!minutes.disabled) previousInterval=minutes.value
+    minutes.disabled=fresh.checked
+    minutes.value=fresh.checked?'5':previousInterval
+    minutes.onchange()
+  }
   const label=el(panel,'label',null,'digest')
   const digest=el(label,'input')
   digest.type='checkbox'
@@ -374,6 +391,7 @@ async function monitoring(){
     digest.disabled=!services.Telegram||!Number(minutes.value)
     note.textContent=!services.Telegram?(services.cloud?'Connect Telegram in Settings to enable the digest.':'Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID on the server to connect Telegram.'):!Number(minutes.value)?'Select a scan interval to enable weekly delivery.':'First digest after seven days, on the next scheduled scan.'
   }
+  minutes.disabled=fresh.checked
   minutes.onchange()
   if(current.digestNext) el(panel,'p','Next digest · '+new Date(current.digestNext).toLocaleString())
   if(current.digestLast) el(panel,'p','Last digest · '+new Date(current.digestLast).toLocaleString())
@@ -383,10 +401,11 @@ async function monitoring(){
     const params=searchParams()
     if(Number(minutes.value) && (!params.has('source') || split(params.get('q')).length>3)) throw Error('Select sources and up to three terms in Setup')
     const query=params.toString()
-    await api('monitor',{settings:{dailyEmail:!daily.disabled&&daily.checked,weeklyTelegram:!digest.disabled&&digest.checked,minutes:Number(minutes.value),query,pricingUrls:urls.value.split('\n').map(x=>x.trim()).filter(Boolean)}})
+    await api('monitor',{settings:{freshBuyers:fresh.checked,dailyEmail:!daily.disabled&&daily.checked,weeklyTelegram:!digest.disabled&&digest.checked,minutes:Number(minutes.value),query,pricingUrls:urls.value.split('\n').map(x=>x.trim()).filter(Boolean)}})
     render()
   })
   if(current.lastRun) el(panel,'p','Last scan · '+new Date(current.lastRun).toLocaleString()+' '+current.error)
+  if(current.latest?.alerts?.length) el(panel,'small',current.latest.alerts.join(' · '))
   if(current.latest) button(panel,'Open latest results',()=>{
     for(const item of [...state.items,...current.latest.items]) state.history[item.id]=item
     state.items=current.latest.items
@@ -409,11 +428,6 @@ function searchParams(){
   for(const box of document.querySelectorAll('#sources :checked')) params.append('source',box.value)
   for(const box of document.querySelectorAll('#alerts :checked')) params.append('alert',box.value)
   return params
-}
-function ranked(item){
-  const result=item.tier?item:classify(item,{offer:state.offer,terms:item.term,audience:profile.audience})
-  if(state.fit[item.id]==='False positive') return {...result,tier:'Low fit',score:0,why:'Marked false positive'}
-  return result
 }
 let keywordDiscovery=false
 let dailyTopic=null
@@ -561,6 +575,8 @@ function render(){
     const a=el(p,'a',services.cloud?'Open settings →':'Go to account →');a.href=services.cloud?'/settings':'/account'
   })
   if(page==='Setup') return setup()
+  const personalize=workspaceRanker(state)
+  const ranked=item=>personalize(item.tier?item:classify(item,{offer:state.offer,terms:item.term,audience:profile.audience}))
   const all=Object.values({...state.history,...state.saved,...Object.fromEntries(state.items.map(i=>[i.id,i]))})
     .filter(i=>!state.hidden[i.id]).map(ranked).sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date))
   if(page==='Pulse'){
