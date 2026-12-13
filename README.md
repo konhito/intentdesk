@@ -4,7 +4,7 @@ Find people on Reddit, X and Hacker News who are asking for what you sell.
 
 **[Try IntentDesk for free](https://www.intentdesk.tech/)** · **[View the Product Hunt launch](https://www.producthunt.com/products/intentdesk)** · [Watch the product tour](https://www.intentdesk.tech/tour.mp4)
 
-[![Watch the 15-second IntentDesk launch video](docs/launch/IntentDesk-Thumbnail.jpg)](https://raw.githubusercontent.com/konhito/intentdesk/main/docs/launch/IntentDesk-V5-Voice.mp4)
+https://github.com/user-attachments/assets/d923bcc6-6f5d-4148-a04f-06f0c1d53187
 
 **Launch video** · [With narration](docs/launch/IntentDesk-V5-Voice.mp4) · [Music and effects only](docs/launch/IntentDesk-V5-Instrumental.mp4) · [Full-size thumbnail](docs/launch/IntentDesk-Thumbnail.jpg)
 
