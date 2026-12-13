@@ -6,7 +6,7 @@ Find people on Reddit, X and Hacker News who are asking for what you sell.
 
 https://github.com/user-attachments/assets/d923bcc6-6f5d-4148-a04f-06f0c1d53187
 
-**Launch video** · [With narration](docs/launch/IntentDesk-V5-Voice.mp4) · [Music and effects only](docs/launch/IntentDesk-V5-Instrumental.mp4) · [Full-size thumbnail](docs/launch/IntentDesk-Thumbnail.jpg)
+**Launch video** · [With narration](docs/launch/IntentDesk-V5-Voice.mp4)
 
 ## How it works
 
