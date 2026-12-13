@@ -68,7 +68,7 @@ details label{display:block;margin:10px 0}
 article>a{display:block;font-size:18px;margin-top:8px}
 article small{display:block;margin:8px 0}
 strong{display:inline-block;padding:3px 9px;border-radius:999px;background:#dbe1f6;color:var(--blue);font:500 12px/1.5 var(--mono),monospace;margin:2px}
-.Hot{background:#f6d9c8;color:var(--fox-ink)}.Warm{background:#f5e6b8;color:#6b4a00}.Low{background:var(--wash);color:var(--ink-2)}
+.Hot{background:#f6d9c8;color:var(--fox-ink)}.Warm{background:#f5e6b8;color:#6b4a00}.Low{background:var(--wash);color:var(--ink-2)}.switch-badge{background:#e2f0e9;color:#125938}
 blockquote{margin:12px 0;padding:14px 18px;background:var(--paper);border-radius:12px;overflow-wrap:anywhere}
 .payment{color:#125938;background:#edf8ef}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px}

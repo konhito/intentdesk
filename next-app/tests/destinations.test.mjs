@@ -9,8 +9,10 @@ const { accountNext, checkoutNext } = require('../lib/destinations.ts')
 const { NextRequest } = require('next/server')
 const next = '/upgrade?feature=Monitoring&next=' + encodeURIComponent('/app?upgraded=1&scan=1#inbox')
 
-test('pricing sends customers to upgrade and only known pages can be return targets', () => {
-  assert.match(readFileSync(new URL('../app/page.tsx', import.meta.url),'utf8'), /href="\/upgrade">Get Pro for \$5/)
+test('free access hides pricing and only known pages can be return targets', () => {
+  const home=readFileSync(new URL('../app/page.tsx', import.meta.url),'utf8')
+  assert.doesNotMatch(home, /href="\/upgrade|id="pricing"/)
+  assert.match(home, /Every feature is currently free/)
   assert.equal(accountNext(next),next)
   for (const path of ['/app#discover','/settings','/start','/app?upgraded=1&scan=1#inbox']) {
     assert.equal(accountNext(path),path)

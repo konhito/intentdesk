@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { authOrigin, db, hasDatabase } from './auth'
 
-// Plans. Free: Discover and Validate. Pro: everything for finding customers.
+// Legacy subscription records are used for billing management only.
 export const PLANS = {
   free: { name: 'Free', price: 0 },
   pro: { name: 'Pro', price: 5, regular: 20 },
@@ -42,7 +42,6 @@ async function subscription(userId: string) {
 export type PlanInfo = { plan: Plan, status: string, payments: boolean, test?: boolean, renews?: string, manage: boolean, comp?: boolean, local?: boolean }
 
 // Local mode (no database, single user on this machine): nothing is locked.
-// Accounts: Free until a Dodo subscription is active. Emails in PRO_EMAILS get Pro without paying (owner, friends, testers).
 export async function planFor(userId: string): Promise<PlanInfo> {
   const payments = billingConfigured(userId)
   const test = payments && testMode

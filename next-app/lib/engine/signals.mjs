@@ -1,6 +1,8 @@
+import {analyzeCompetitorSwitch, competitorReplyTemplate} from './competitors.mjs'
+
 export const patterns = {
   'Seeking options': /\b(?:any (?:good )?(?:recs?|suggestions|recommendations)|in (?:the )?market for|on the hunt for|shopping (?:for|around)|evaluating|shortlisting|searching for|trying to find|seeking|looking (?:for|to buy)|recommend me|recommend (?:one|something)|what(?:['’]s| is) everyone using|(?:what|which) (?:are|do) (?:people|you|y['’]?all|folks|others)|who (?:do|are) you using|anyone (?:recommend|tried)|can (?:anybody|someone) suggest|need (?:better|new|something|recommendations)|looking for|anyone (?:using|know)|recommendations? for|recommend (?:a|an)|need (?:a|an|some|help|to find)|alternatives? (?:for|to)|any recommendations?|what (?:do you|are you)|any suggestions|is there (?:a|any)|how (?:can|do) (?:i|we)|does anyone|which tool|can (?:anyone|someone|you) recommend)\b/i,
-  Switching: /\b(?:switching|switch (?:from|to|off)|leaving|ditching|ditch|move (?:away|off)|(?:moving|move|migrating|migrate) away from|replacement for|replace (?:a|the)|get off|looking to replace|moving (?:off|away)|replace (?:our|my)|cheaper than|migrat(?:e|ing) from|alternatives? to)\b/i,
+  Switching: /\b(?:switching|switch(?:ing|ed)? (?:from|to|off|away from)|leaving|ditch(?:ing|ed)?|move (?:away|off)|(?:moving|move|migrating|migrate) (?:away )?(?:from|off)|replacement for|replace (?:a|the|our|my)|get off|looking to replace|moving (?:off|away)|cheaper than|alternatives? (?:to|for))\b/i,
   Pain: /eating up|takes? (?:me |us )?(?:hours|\d+ (?:hours?|hrs?|minutes?))|losing (?:time|money|hours|clients)|sick of|drowning in|nightmare|driving (?:me|us) (?:crazy|nuts)|price (?:hike|increase|doubled)|keeps? (?:dropping|timing out|losing)|too expensive|frustrat|struggl|painful|wish there|tired of|broken|unreliable|hate |keeps? (?:breaking|failing|crashing)|wasting|wastes?|hours? (?:a|per) (?:week|day)|can['’]t (?:get|find)|outgrown|fed up|doesn['’]t work|stuck (?:on|with)|overpaying/i,
   'Would pay': /(?<!\w)(?:(?:i|we)(?:['’]d| would| will| could| can|['’]ll) (?:(?:happily|gladly|definitely|absolutely|easily) )?(?:pay|spend|buy|subscribe)|(?:i['’]m|we['’]re|i am|we are|our team is|^)(?:\s*)(?:willing|happy|ready|prepared|open) to (?:pay|paying|buy|spend|subscribe)|(?:(?:[$₹£€]|USD|INR|EUR|GBP)\s*[1-9][\d,.]*[km]?\s+(?:monthly |annual )?budget)|(?:my|our|the)?\s*budget(?:ed)?\s*(?:(?:is|of|around|about|up to|under|max|roughly|for this|per month)\s*|[:=~]\s*){0,3}(?:[$₹£€]|USD|INR|EUR|GBP)?\s*[1-9]\d*)\b/i,
   'Currently paying': /\b(?:i|we)(?:['’]m|['’]re| am| are)? (?:already |currently )?(?:paying|spending|pay |spend )/i,
@@ -77,7 +79,9 @@ export function classify(item,context={}) {
     return parts.every(w=>tokens.has(w)||tokens.has(w+'s'))
   })
   const overlap = offerWords.filter(w=>tokens.has(w)||tokens.has(w+'s'))
-  const relevant = item.topicMatch || matched || overlap.length>=Math.min(2,offerWords.length||2) || (!keywords.length&&!offerWords.length)
+  const switchInfo = analyzeCompetitorSwitch(item, context.rivals || context.competitors, context)
+  const competitorRelevant = switchInfo.matchedCompetitors.length > 0 && (has('Switching') || has('Churn') || has('Seeking options') || has('Pain') || has('Pricing') || has('Feature gap') || has('Discontinued') || switchInfo.reasons.length > 0)
+  const relevant = item.topicMatch || matched || competitorRelevant || overlap.length>=Math.min(2,offerWords.length||2) || (!keywords.length&&!offerWords.length)
   const audienceMatch=audienceWords.some(w=>tokens.has(w)||tokens.has(w+'s'))
   const age = (Date.now()-Date.parse(item.date))/86400000
   const exclusions = phrases(context.exclude).some(k=>lower.includes(k))
@@ -101,6 +105,8 @@ export function classify(item,context={}) {
     paymentProof=undefined
     budget=undefined
   }
+  const disqualified = job || noise || resolved || promotion || pitch || seller || survey || testimonial || tutorial || exclusions
+  const switchingOpportunity = switchInfo.isSwitchingOpportunity && !disqualified && !has('Objection')
   const seeking=has('Seeking options') || has('Switching') || has('Would pay')
   const reasons=tags.filter(t=>weights[t]).slice(0,4)
   let score=Math.min(54,strength(tags))
@@ -113,6 +119,7 @@ export function classify(item,context={}) {
     if(matched || overlap.length) score+=8
     if(budget) score+=7
     if(has("Currently paying") && has("Switching")) score+=6
+    if(switchingOpportunity && switchInfo.matchedCompetitors.length){score+=6;reasons.push('switching from '+switchInfo.matchedCompetitors[0])}
     if(age>=0&&age<1)score+=8
     else if(age>=1&&age<3)score+=5
     else if(age>=3&&age<7)score+=2
@@ -145,13 +152,15 @@ export function classify(item,context={}) {
   const proof=bestSentence(text,keywords)
   const why=reasons.join(' · ') || 'No clear problem or purchase signal'
   const reply=paymentProof?'What would a solution have to deliver for it to be worth that investment?':
+    switchingOpportunity && switchInfo.matchedCompetitors.length?competitorReplyTemplate(switchInfo.matchedCompetitors[0],switchInfo.reasons):
     has('Switching')?'What would you need to keep from your current setup to make switching worthwhile?':
     has('Workaround')?'Which manual step takes the most time, and how often do you repeat it?':
     has('Pricing')?'What usage level does that price cover, and which features do you actually need?':
     has('Feature gap')?'How are you handling that missing feature today?':
     has('Urgent')?'What needs to be working by the deadline, and what can wait?':
     'What have you tried so far, and where did it fall short?'
-  return {...item,tags,budget,paymentProof,mentionedAmount,score,scoreCeiling,tier,proof,why,reply,offTopic:!relevant}
+  return {...item,tags,budget,paymentProof,mentionedAmount,score,scoreCeiling,tier,proof,why,reply,offTopic:!relevant,
+    competitors:switchInfo.matchedCompetitors,switchReasons:switchInfo.reasons,switchingOpportunity}
 }
 export const sites={'Product Hunt':'producthunt.com',Peerlist:'peerlist.io','Chrome Store':'chromewebstore.google.com',
   G2:'g2.com',Capterra:'capterra.com','App Store':'apps.apple.com','Google Play':'play.google.com',

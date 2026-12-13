@@ -35,7 +35,7 @@ export function LandingHeader() {
       </button>
       <nav id="navigation" aria-label="Main">
         <a href="#how">How it works</a><a href="#tour">Demo</a>
-        <a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
+        <a href="#faq">FAQ</a>
       </nav>
       <a className="cta dark" href="/app">Open dashboard ↗</a>
     </header>

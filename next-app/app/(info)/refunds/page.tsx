@@ -1,4 +1,8 @@
-export const metadata = {title:'Refund Policy · IntentDesk'}
+export const metadata = {
+  title: 'Refund Policy · IntentDesk',
+  description: 'Find out how to request a billing review for duplicate charges or missing Pro access and how to cancel future renewals.',
+  alternates: { canonical: '/refunds' },
+}
 export default function Page() {
   return <><h1>Refund Policy</h1>
     <h2>Request a review</h2>

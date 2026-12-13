@@ -83,11 +83,6 @@ function go(name){
 async function api(path,data){
   const r=await fetch('/api/desk/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const value=await r.json().catch(()=>({error:r.status>=500?'The server took too long or failed ('+r.status+'). Try again in a minute.':'Unexpected response from the server ('+r.status+').'}))
-  if(r.status===402||value.upgrade){
-    const e=Error((value.error||'This needs Pro.')+' Upgrade for $5 a month.');e.upgrade=true
-    const s=document.querySelector('#status');if(s){s.replaceChildren(e.message+' ');const a=document.createElement('a');a.href=upgradeUrl('');a.textContent='See Pro →';s.append(a)}
-    throw e
-  }
   if(value.error) throw Error(value.error)
   if(!r.ok) throw Error('Request failed ('+r.status+'). Try again in a minute.')
   return value
@@ -126,7 +121,7 @@ for(const name of [...sources,'Slack','Telegram']){
   const needsKey=!alert&&(name==='X'?!services.X:name in sites&&!services.Web)
   box.disabled=alert?!services[name]:needsKey
   box.checked=!box.disabled&&!alert&&(state.sources||['HN','GitHub','Reddit']).includes(name)
-  label.append(' '+(name==='GitHub'?'GitHub Issues':name==='App Reviews'?'App Store reviews · no key':name)+(needsKey?name==='X'&&services.plan==='free'?' · Pro':' · needs API key':alert&&box.disabled?(services.cloud?' · not connected':' · needs an account'):''))
+  label.append(' '+(name==='GitHub'?'GitHub Issues':name==='App Reviews'?'App Store reviews · no key':name)+(needsKey?' · needs API key':alert&&box.disabled?(services.cloud?' · not connected':' · needs an account'):''))
 }
 if(!services.Slack||!services.Telegram){
   const how=el($('#alerts'),'a',services.cloud?'Connect alerts in Settings →':'Alerts need an account →')
@@ -142,36 +137,6 @@ summarizeSources()
 $('#terms').value=state.terms||''
 $('#offer').value=state.offer||profile.offer||''
 $('#sub').value=state.sub||''
-// Free plan: Discover and Validate. Everything for finding customers needs Pro.
-const PRO_PAGES=['Setup','Inbox','Pipeline','Saved','Dismissed','Brand','Pulse','Weekly','Monitor']
-function locked(name){return services.plan==='free'&&PRO_PAGES.includes(name)}
-const upgradeUrl=(feature,next=location.pathname+location.hash)=>'/upgrade?'+new URLSearchParams({feature,next:'/app?upgraded=1'+(next.includes('#')?next.slice(next.indexOf('#')):'')})
-function upgrade(feature){location.href=upgradeUrl(feature,'/app#'+feature.toLowerCase())}
-function planBadge(){
-  const link=$('#plan');if(!link) return
-  link.hidden=!services.cloud
-  const pro=services.plan==='pro'
-  link.textContent=pro?'Pro':'Free · Upgrade'
-  link.className='plan-link'+(pro?' is-pro':'')
-  link.href=pro?'/settings':upgradeUrl('')
-}
-function paywall(parent,name){
-  const box=el(parent,'div',null,'panel paywall')
-  el(box,'img',null,'spot').src='/plane.webp'
-  el(box,'h2',name+' is part of Pro')
-  el(box,'p','Free covers Discover and Validate. Pro finds the people asking for what you sell, drafts replies, tracks them in a pipeline and alerts you in Slack or Telegram.')
-  const price=el(box,'p',null,'price')
-  el(price,'s','$20')
-  el(price,'b','$5')
-  el(price,'span','per month · launch price · cancel any time')
-  const list=el(box,'ul')
-  for(const line of ['Conversation inbox with lead scores','AI reply drafts in your voice','Pipeline from first reply to won','Scheduled scans with Slack and Telegram alerts','Guided setup from your website']) el(list,'li',line)
-  const row=el(box,'div',null,'tools')
-  const buy=button(row,'Upgrade to Pro',()=>upgrade(name))
-  buy.className='primary'
-  button(row,'Keep exploring for free',()=>go('Discover'))
-}
-
 function setup(){
   const box=el(view,'div',null,'panel')
   el(box,'img',null,'spot').src='/fox.webp'
@@ -276,7 +241,10 @@ function card(parent,item,compact=false){
   if(item.repository) el(box,'small',[item.repository+' #'+item.issueNumber,...(item.labels||[]).slice(0,3)].join(' · '))
   el(box,'strong',item.tier+' · '+item.score+'/100', 'score '+item.tier.split(' ')[0])
   if(buyerSignal(item)) el(box,'strong','Buying intent · Last hour')
+  if(item.switchingOpportunity) el(box,'strong',item.competitors?.length?'Switching from '+item.competitors.join(', '):'Switching opportunity','switch-badge')
+  else if(item.competitors?.length) el(box,'strong','Mentions '+item.competitors.join(', '))
   if(item.adjustment) el(box,'small','Workspace feedback '+(item.adjustment>0?'+':'')+item.adjustment+' · Similar leads for '+item.term)
+  if(item.switchReasons?.length) el(box,'small','Switching drivers · '+item.switchReasons.join(', '))
   for(const tag of item.tags||[]) el(box,'strong',tag)
   if(item.budget) el(box,'strong',item.budget)
   const area=compact?el(box,'details'):box
@@ -305,7 +273,7 @@ function card(parent,item,compact=false){
   action(tools,'Copy reply',async()=>{await navigator.clipboard.writeText(draft.value);el(tools,'small','Copied')})
   button(tools,'Approve as style example',()=>{profile.samples=[...(profile.samples||[]),draft.value].slice(-5);save();render()})
   if(services.AI) action(tools,'Assess fit & draft',async()=>{
-    state.ai[id]=await api('assist',{offer:state.offer,audience:profile.audience,samples:profile.samples,excerpt:item.excerpt})
+    state.ai[id]=await api('assist',{offer:state.offer,audience:profile.audience,samples:profile.samples,competitors:item.competitors,switchReasons:item.switchReasons,rivals:profile.rivals,excerpt:item.excerpt})
     save();render()
   })
   const ai=state.ai[id]
@@ -424,7 +392,13 @@ function searchParams(){
   const rules=[...(profile.surface||[]).map(r=>'Surface: '+r),...(profile.ignore||[]).map(r=>'Ignore: '+r)].join('\n').slice(0,1500)
   if(rules) params.set('rules',rules)
   if(profile.ownAccounts) params.set('own',profile.ownAccounts)
-  if(services.AI&&services.plan!=='free') params.set('ai','1')
+  if(page==='Competitors'){
+    params.set('mode','competitors')
+    params.set('rivals',$('#terms').value.trim()||profile.rivals||'')
+  }else if(profile.rivals){
+    params.set('rivals',profile.rivals)
+  }
+  if(services.AI) params.set('ai','1')
   for(const box of document.querySelectorAll('#sources :checked')) params.append('source',box.value)
   for(const box of document.querySelectorAll('#alerts :checked')) params.append('alert',box.value)
   return params
@@ -518,7 +492,7 @@ function render(){
 
   $('main').insertBefore($('#scan'),$('#status'))
   const exploring=['Discover','Validate','Competitors'].includes(page)
-  $('#scan').hidden=feed||locked(page)||!exploring&&!['Setup','Inbox'].includes(page)
+  $('#scan').hidden=feed||!exploring&&!['Setup','Inbox'].includes(page)
   const mode=page==='Discover'||page==='Roadmap'?'Discover':page==='Validate'||page==='Competitors'?'Validate':'Acquire'
   const bar=$('#modes')
   bar.replaceChildren()
@@ -530,12 +504,12 @@ function render(){
   $('#intent').textContent=({
     Discover:feed?'Repeated problems from the past seven days, ranked by number of sources, then discussions.':'Search a market or a task. Look for repeated complaints and manual work.',
     Validate:'Describe your idea. Review the suggested keywords, then test them against public posts.',
-    Competitors:'Search a competitor name to find pricing complaints, missing features and switching plans.',
+    Competitors:'Find people frustrated with competitors and actively looking for alternatives.',
     Inbox:'Find people asking for a solution. Review their words before you reply.'
   })[page]||''
   $('#terms').placeholder=({Discover:'invoice reconciliation, manual invoicing',Validate:'invoice automation, billing software',Competitors:'HubSpot, Pipedrive'})[page]||'postgres, uptime or an X post URL'
   $('#offer').parentElement.hidden=page==='Discover'
-  $('#scan button').textContent=({Discover:'Find pain points',Validate:'Test my idea',Competitors:'Research competitors'})[page]||'Scan conversations'
+  $('#scan button').textContent=({Discover:'Find pain points',Validate:'Test my idea',Competitors:'Find switching opportunities'})[page]||'Scan conversations'
   $('h1').textContent=page==='Setup'?'Find your buyers':page==='Inbox'?'Conversation inbox':page
   $('nav').replaceChildren()
   for(const [group,names] of Object.entries({
@@ -547,13 +521,10 @@ function render(){
     for(const name of names){
       const entry=button($('nav'),name,()=>go(name),page===name)
       entry.insertAdjacentHTML('afterbegin',icons[name])
-      if(locked(name)) el(entry,'em','Pro','pro-tag')
       if(page===name) entry.setAttribute('aria-current','page')
     }
   }
   view.replaceChildren()
-  planBadge()
-  if(locked(page)) return paywall(view,page)
   if(feed){
     const slot=el(view,'div')
     skeleton(slot,'Loading daily discoveries…')
@@ -566,7 +537,7 @@ function render(){
     for(const post of examples)example(note,post)
     const context={...state,offer:dailyTopic.name,terms:'',items:examples,researchTopic:dailyTopic.name,pilotTests:state.pilotTests??={}}
     delete state.researchTopic
-    return research(page,view,examples,context,save,go,api)
+    return research(page,view,examples,context,save,go,api,card)
   }
   if(page==='Monitor') return monitoring().catch(e=>{
     const p=el(view,'div',null,'panel')
@@ -576,7 +547,7 @@ function render(){
   })
   if(page==='Setup') return setup()
   const personalize=workspaceRanker(state)
-  const ranked=item=>personalize(item.tier?item:classify(item,{offer:state.offer,terms:item.term,audience:profile.audience}))
+  const ranked=item=>personalize(item.tier?item:classify(item,{offer:state.offer,terms:item.term,audience:profile.audience,rivals:profile.rivals}))
   const all=Object.values({...state.history,...state.saved,...Object.fromEntries(state.items.map(i=>[i.id,i]))})
     .filter(i=>!state.hidden[i.id]).map(ranked).sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date))
   if(page==='Pulse'){
@@ -654,7 +625,7 @@ function render(){
   }
   if(page==='Weekly') return weekly(all)
   if(page==='Brand') return brand(view,all,state,save,api,services)
-  if(exploring) return research(page,view,all,state,save,go,api)
+  if(exploring) return research(page,view,all,state,save,go,api,card)
   const items=page==='Saved'?Object.values(state.saved):page==='Dismissed'?Object.values(state.hidden):state.items.filter(i=>!state.hidden[i.id])
   if(!items.length&&(page==='Saved'||page==='Dismissed')){
     const p=el(view,'div',null,'panel')
@@ -668,6 +639,7 @@ function render(){
   const chosen=el(tools,'select')
   chosen.ariaLabel='Filter signals'
   chosen.add(new Option('All signals',''))
+  chosen.add(new Option('Switching opportunities',':switching'))
   for(const tag of [...Object.keys(patterns),'Unanswered','Amount']) chosen.add(new Option(tag,tag))
   chosen.value=filter
   chosen.onchange=()=>{filter=chosen.value;render()}
@@ -679,7 +651,7 @@ function render(){
     age.onchange=()=>{freshDays=Number(age.value);render()}
   }
   const rankedItems=items.filter(i=>page!=='Inbox'||!freshDays||Date.parse(i.date)>=Date.now()-freshDays*86400000)
-    .map(ranked).filter(i=>!filter||i.tags.includes(filter)).sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date))
+    .map(ranked).filter(i=>!filter||(filter===':switching'?i.switchingOpportunity:i.tags.includes(filter))).sort((a,b)=>b.score-a.score||b.date.localeCompare(a.date))
   const levels=el(view,'div',null,'tools')
   for(const name of ['','Hot','Warm','Watch','Low fit']){
     const count=rankedItems.filter(i=>!name||i.tier===name).length
@@ -702,10 +674,12 @@ $('#scan').onsubmit=async event=>{
   const terms=$('#terms').value
   const sub=$('#sub').value
   const selected=[...document.querySelectorAll('#sources :checked')].map(box=>box.value)
-  if(!selected.length || !split(terms).length || split(terms).length>3){
-    $('#status').textContent='Choose sources and one to three keywords.'
+  const maxTerms=page==='Competitors'?5:3
+  if(!selected.length || !split(terms).length || split(terms).length>maxTerms){
+    $('#status').textContent=page==='Competitors'?'Choose sources and one to five competitors.':'Choose sources and one to three keywords.'
     return
   }
+  if(page==='Competitors'&&!profile.rivals) profile.rivals=terms
   const origin=page
   const params=searchParams()
   submit.disabled=true
@@ -731,18 +705,6 @@ $('#scan').onsubmit=async event=>{
 }
 $('#status').textContent=''
 render()
-if(new URLSearchParams(location.search).get('upgraded')==='1'){
-  const rest=new URLSearchParams(location.search);rest.delete('upgraded')
-  history.replaceState(null,'',location.pathname+(rest.size?'?'+rest:'')+location.hash)
-  $('#status').textContent='Activating Pro…'
-  for(let i=0;i<15&&services.plan==='free';i++){
-    await new Promise(r=>setTimeout(r,2000))
-    const next=await fetch('/api/desk/services',{cache:'no-store'}).then(r=>r.json()).catch(()=>null)
-    if(next) Object.assign(services,next)
-  }
-  $('#status').textContent=services.plan==='free'?'Pro is not active yet. Check your payment status in Settings before trying again.':'Pro is active. Welcome aboard.'
-  render()
-}
 if(new URLSearchParams(location.search).get('scan')==='1'){
   history.replaceState(null,'',location.pathname+location.hash)
   if($('#terms').value.trim()) $('#scan').requestSubmit()

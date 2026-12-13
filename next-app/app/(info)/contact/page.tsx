@@ -2,7 +2,11 @@ import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { db, limit } from '../../../lib/auth'
 
-export const metadata = {title:'Contact · IntentDesk'}
+export const metadata = {
+  title: 'Contact · IntentDesk',
+  description: 'Contact IntentDesk support about your account, subscription, billing or a problem with the product.',
+  alternates: { canonical: '/contact' },
+}
 
 async function submit(data:FormData) {
   'use server'

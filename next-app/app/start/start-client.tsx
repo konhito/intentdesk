@@ -58,7 +58,7 @@ function noteFor(id: StepId, found: Found, profile: Profile | null): string {
 }
 
 export default function StartClient({ initialUrl }: { initialUrl: string }) {
-  const [phase, setPhase] = useState<'website' | 'review' | 'live'>('website')
+  const [phase, setPhase] = useState<'website' | 'review'>('website')
   const [url, setUrl] = useState(initialUrl)
   const [running, setRunning] = useState(false)
   const [steps, setSteps] = useState(emptySteps)
@@ -70,7 +70,6 @@ export default function StartClient({ initialUrl }: { initialUrl: string }) {
   const [services, setServices] = useState<Record<string, unknown>>({})
   const [sources, setSources] = useState(['HN', 'Reddit'])
   const [saving, setSaving] = useState(false)
-  const [matches, setMatches] = useState<{id:string; title:string; link?:string; term:string; source?:string; date:string; why:string}[]>([])
   const started = useRef(0)
 
   useEffect(() => {
@@ -169,19 +168,6 @@ export default function StartClient({ initialUrl }: { initialUrl: string }) {
         try { base = JSON.parse(localStorage.desk || '{}'); delete (base as Record<string, unknown>).deskOwner } catch {}
         localStorage.desk = JSON.stringify(merge(base))
       }
-      if (!pro) {
-        const query = new URLSearchParams({q:patch.terms, sub:patch.sub, offer:patch.offer, audience:patch.profile.audience, exclude:profile.exclude, own:profile.ownAccounts})
-        for (const source of sources) query.append('source',source)
-        const response = await fetch('/api/desk/scan', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({query:query.toString(), preview:true})})
-        const result = await response.json()
-        if (!response.ok) throw Error(result.error || 'Could not load the preview.')
-        setMatches(result.items)
-        if (result.failed.length) setError(result.failed.join(' · '))
-        setPhase('live')
-        setSaving(false)
-        scrollTo(0,0)
-        return
-      }
       location.href = '/app?scan=1#inbox'
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save.')
@@ -189,18 +175,17 @@ export default function StartClient({ initialUrl }: { initialUrl: string }) {
     }
   }
 
-  const pro = services.plan === 'pro'
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setProfile(p => p ? { ...p, [key]: value } : p)
   const current = STEPS.find(s => steps[s.id].status === 'start')
   const finished = !!profile && !running
-  const stepIndex = phase === 'website' ? 1 : phase === 'review' ? 2 : 3
+  const stepIndex = phase === 'website' ? 1 : 2
   const listening = [...(sources.includes('HN') ? ['Hacker News'] : []), ...(sources.includes('Reddit') ? (profile?.subreddits ?? found.communities?.subreddits ?? found.plan?.subreddits ?? []).map(s => 'r/' + s) : []), ...(sources.includes('X') ? ['X'] : []), ...(sources.includes('GitHub') ? ['GitHub Issues'] : [])]
 
   return <div className={styles.page}>
     <header className={styles.top}>
       <a href="/" className={styles.brand} translate="no"><i />IntentDesk</a>
       <ol className={styles.stepper} aria-label="Setup progress">
-        {['Account', 'Website', 'Review', pro ? 'First scan' : 'Preview'].map((label, i) => (
+        {['Account', 'Website', 'Review', 'First scan'].map((label, i) => (
           <li key={label} className={i < stepIndex ? styles.past : i === stepIndex ? styles.now : ''} aria-current={i === stepIndex ? 'step' : undefined}>
             <span>{i < stepIndex ? <Check /> : i + 1}</span><em>{label}</em>
           </li>
@@ -256,22 +241,6 @@ export default function StartClient({ initialUrl }: { initialUrl: string }) {
       </section>
     </main>}
 
-    {phase === 'live' && <main className={styles.review}>
-      <div className={styles.reviewHead}>
-        <h1>{matches.length ? 'Conversations worth reading' : 'No strong matches yet'}</h1>
-        <p>{matches.length ? 'Up to three matches from the past 30 days. Open a post to read the full discussion.' : 'Try a shorter phrase or broaden the communities you search.'}</p>
-      </div>
-      {matches.map(item => <Section key={(item.source || 'HN') + item.id} title={item.source || 'Hacker News'} note={new Date(item.date).toLocaleDateString()}>
-        <h2><a href={item.link?.startsWith('https://') ? item.link : 'https://news.ycombinator.com/item?id=' + encodeURIComponent(item.id)} target="_blank" rel="noopener noreferrer">{item.title} ↗</a></h2>
-        <p>“{item.term}” · {item.why}</p>
-      </Section>)}
-      {error && <p role="status">{error}</p>}
-      <div className={styles.bar}>
-        <button className={styles.secondary} onClick={() => { setError(''); setPhase('review') }}>Edit search</button>
-        <a href="/app#discover">Continue free</a>
-        <a className={styles.primary} href="/upgrade?feature=Monitoring&next=%2Fapp%3Fupgraded%3D1%26scan%3D1%23inbox">View Pro monitoring</a>
-      </div>
-    </main>}
     {phase === 'review' && profile && <main className={styles.review}>
       <div className={styles.reviewHead}>
         <h1>Here’s {profile.name || 'your business'}, as the market sees it.</h1>
@@ -298,7 +267,7 @@ export default function StartClient({ initialUrl }: { initialUrl: string }) {
             const on = sources.includes(s.id)
             return <label key={s.id} className={`${styles.source} ${on ? styles.sourceOn : ''}`}>
               <input type="checkbox" checked={on} disabled={needsKey} onChange={() => setSources(v => on ? v.filter(x => x !== s.id) : [...v, s.id])} />
-              <img src={s.icon} alt="" width="18" height="18" /><span><b>{s.label}</b><small>{needsKey ? pro ? 'Needs an X API key' : 'Requires Pro' : s.id === 'Reddit' ? profile.subreddits.length + ' communities' : s.note}</small></span>
+              <img src={s.icon} alt="" width="18" height="18" /><span><b>{s.label}</b><small>{needsKey ? 'Needs an X API key' : s.id === 'Reddit' ? profile.subreddits.length + ' communities' : s.note}</small></span>
             </label>
           })}
         </div>
@@ -337,8 +306,8 @@ export default function StartClient({ initialUrl }: { initialUrl: string }) {
 
       <div className={styles.bar}>
         <button className={styles.secondary} onClick={() => { setPhase('website'); scrollTo(0, 0) }}>Back</button>
-        <span>{!pro && <><s>$20</s> <b>$5/month</b> launch price · cancel any time · </>}{clean(profile.keywords).length ? 'First scan: ' + clean(profile.keywords).slice(0, 3).join(', ') : 'Add at least one buyer phrase'}</span>
-        <button className={styles.primary} disabled={saving || !clean(profile.keywords).length || !sources.length} onClick={goLive}>{saving ? (pro ? 'Starting…' : 'Finding matches…') : pro ? 'Run first scan' : 'Preview free leads'}</button>
+        <span>{clean(profile.keywords).length ? 'First scan: ' + clean(profile.keywords).slice(0, 3).join(', ') : 'Add at least one buyer phrase'}</span>
+        <button className={styles.primary} disabled={saving || !clean(profile.keywords).length || !sources.length} onClick={goLive}>{saving ? 'Starting...' : 'Run first scan'}</button>
       </div>
       {error && <p className={styles.error} role="alert">{error}</p>}
     </main>}

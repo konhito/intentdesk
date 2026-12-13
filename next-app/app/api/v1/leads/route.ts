@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { authorizeAgent } from '../../../../lib/keys'
 import { hasDatabase } from '../../../../lib/auth'
-import { planFor } from '../../../../lib/billing'
 import { scan } from '../../../../lib/engine/scan.mjs'
 import { prospectQueries } from '../../../../lib/engine/prospect.mjs'
 
@@ -26,7 +25,6 @@ export async function POST(request: Request) {
   if (!hasDatabase()) return json({ error: 'Database unavailable.' }, 503)
   const owner = await authorizeAgent(request, 'leads').catch(() => null)
   if (!owner) return json({ error: 'Unauthorized or rate limited.' }, 401)
-  if ((await planFor(owner)).plan !== 'pro') return json({ error: 'The leads API needs IntentDesk Pro.', upgrade: '/upgrade' }, 402)
   const text = await request.text()
   if (text.length > 20000) return json({ error: 'Request too large.' }, 413)
   let input: z.infer<typeof Body>

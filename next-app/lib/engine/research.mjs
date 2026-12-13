@@ -1,4 +1,5 @@
 import {classify} from './signals.mjs'
+import {parseCompetitors,analyzeCompetitorSwitch} from './competitors.mjs'
 
 function add(parent,tag,text='',style=''){
   const node=document.createElement(tag)
@@ -60,12 +61,14 @@ const themes=[
   ['Seeking options','Recommendation requests','What did you try before asking for recommendations?'],
   ['Would pay','Paid demand','Who could approve a small paid trial this month?']
 ]
-export function research(page,view,items,state,save,go,api){
+const nonBuyerWhy=/(?:hiring|job post|research or survey|testimonial|self-promotion|educational content|repost, giveaway or resolved)/i
+let compFilter='',reasonFilter='',onlySwitchers=true
+export function research(page,view,items,state,save,go,api,renderCard){
   const profile=state.profile
   // Re-check historical payment tags with the current classifier, retaining any AI ranking.
   const rows=items.filter(i=>state.fit?.[i.id]!=='False positive').map(i=>{
     if(i.paymentProof!==undefined)return i
-    const {paymentProof,budget,tags}=classify(i)
+    const {paymentProof,budget,tags}=classify(i,{rivals:profile.rivals})
     return {...i,paymentProof,budget,tags:[...(i.tags||[]).filter(t=>t!=='Would pay'),...tags.filter(t=>t==='Would pay')]}
   })
   const setup=(term,offer)=>{
@@ -76,33 +79,110 @@ export function research(page,view,items,state,save,go,api){
   const panel=add(view,'section','','panel')
   const refresh=()=>go(page)
   if(page==='Competitors'){
-    add(panel,'h2','Where do competing products fall short?')
+    add(panel,'h2','Competitor switching opportunities')
+    add(panel,'p','Find people frustrated with competing tools and actively looking for alternatives.')
     const fields=add(panel,'div','','row')
     const rivals=input(fields,'Competitors, comma separated',profile.rivals||state.terms,'HubSpot, Pipedrive')
     const update=()=>{profile.rivals=rivals.value;save();refresh()}
-    button(fields,'Compare mentions',update,true)
-    rivals.onkeydown=e=>{if(e.key==='Enter')update()}
-    const names=split(rivals.value)
-    if(!names.length)return add(panel,'p','Enter a product name to compare mentions and track pricing changes.')
-    add(panel,'p','Counts cover your scanned posts. A mention can refer to several products. Read the context before attributing a complaint.')
-    const grid=add(panel,'div','','grid')
+    const scanSwitchers=()=>{
+      const list=parseCompetitors(rivals.value,5)
+      if(!list.length){rivals.focus();return}
+      profile.rivals=rivals.value
+      save()
+      setup(list.join(', '))
+    }
+    button(fields,'Find switching opportunities',scanSwitchers,true)
+    button(fields,'Compare existing scans',update)
+    rivals.onkeydown=e=>{if(e.key==='Enter')scanSwitchers()}
+    const names=parseCompetitors(rivals.value,10)
+    if(!names.length)return add(panel,'p','Enter one or more competitor names above to find frustrated users and track pricing changes.')
+    add(panel,'small','Counts cover your scanned posts. A mention can refer to several products; read the context before replying.')
+    const enriched=rows.map(i=>{
+      const info=analyzeCompetitorSwitch(i,names)
+      const isSwitcher=Boolean(i.switchingOpportunity)||(info.isSwitchingOpportunity&&!has(i,'Objection')&&!nonBuyerWhy.test(i.why||''))
+      return {...i,competitors:info.matchedCompetitors,switchReasons:info.reasons,switchingOpportunity:isSwitcher}
+    })
+    const matchedPool=enriched.filter(i=>i.competitors.length>0)
+    const switchPool=matchedPool.filter(i=>i.switchingOpportunity)
+    const hotSwitchers=switchPool.filter(i=>i.score>=70)
+    const reasonCounts=new Map()
+    for(const item of switchPool){
+      for(const r of item.switchReasons)if(r!=='Seeking alternatives')reasonCounts.set(r,(reasonCounts.get(r)||0)+1)
+    }
+    const topReasons=[...reasonCounts.entries()].sort((a,b)=>b[1]-a[1])
+    const stats=add(panel,'div','','grid')
+    for(const [label,value] of [
+      ['Switching opportunities',String(switchPool.length)],
+      ['Hot switchers (70+)',String(hotSwitchers.length)],
+      ['Competitor mentions',String(matchedPool.length)],
+      ['Top frustration',topReasons[0]?topReasons[0][0]+' · '+topReasons[0][1]:'None yet']
+    ]){
+      const metric=add(stats,'div','','lane')
+      add(metric,'small',label)
+      add(metric,'h2',value)
+    }
+    if(compFilter&&!names.some(n=>n.toLowerCase()===compFilter.toLowerCase()))compFilter=''
+    const filterBar=add(view,'div','','tools')
+    const byComp=choices(filterBar,'Competitor',[['','All competitors'],...names.map(n=>[n,n])])
+    byComp.value=compFilter
+    const allReasons=[...new Set(matchedPool.flatMap(i=>i.switchReasons))]
+    if(reasonFilter&&!allReasons.includes(reasonFilter))reasonFilter=''
+    const byReason=choices(filterBar,'Frustration / intent',[['','All reasons'],...allReasons.map(r=>[r,r])])
+    byReason.value=reasonFilter
+    const scopeBtn=button(filterBar,onlySwitchers?'Switching only · '+switchPool.length:'All mentions · '+matchedPool.length,()=>{onlySwitchers=!onlySwitchers;drawFeed()},onlySwitchers)
+    const feed=add(view,'div')
+    let feedLimit=10
+    function drawFeed(){
+      feed.replaceChildren()
+      scopeBtn.textContent=onlySwitchers?'Switching only · '+switchPool.length:'All mentions · '+matchedPool.length
+      scopeBtn.className=onlySwitchers?'active':''
+      const source=onlySwitchers?switchPool:matchedPool
+      const filtered=source.filter(i=>{
+        if(compFilter&&!i.competitors.some(c=>c.toLowerCase()===compFilter.toLowerCase()))return false
+        if(reasonFilter&&!i.switchReasons.includes(reasonFilter))return false
+        return true
+      }).sort((a,b)=>(b.score||0)-(a.score||0)||String(b.date||'').localeCompare(String(a.date||'')))
+      if(!filtered.length){
+        const empty=add(feed,'div','','panel')
+        add(empty,'p',matchedPool.length?'No switching opportunities match these filters. Try switching to All mentions or clearing a filter.':'No scanned posts mention these competitors yet. Click "Find switching opportunities" above to scan your selected sources.')
+      }else{
+        for(const item of filtered.slice(0,feedLimit)){
+          if(renderCard)renderCard(feed,item)
+          else evidence(feed,item.title, [item])
+        }
+        if(feedLimit<filtered.length)button(feed,'Show more ('+(filtered.length-feedLimit)+' remaining)',()=>{feedLimit+=10;drawFeed()})
+      }
+    }
+    byComp.onchange=()=>{compFilter=byComp.value;feedLimit=10;drawFeed()}
+    byReason.onchange=()=>{reasonFilter=byReason.value;feedLimit=10;drawFeed()}
+    drawFeed()
+    const breakdownHeading=add(view,'h2','Breakdown & pricing snapshots')
+    breakdownHeading.style.marginTop='28px'
     for(const name of names){
-      const match=rows.filter(i=>words(body(i)).includes(words(name)))
-      const friction=match.filter(pains), lost=match.filter(switching)
-      const metric=add(grid,'div','','lane')
-      add(metric,'h2',name+' · '+match.length)
-      add(metric,'p',friction.length+' pain points · '+lost.length+' switching or cancelled')
+      const match=enriched.filter(i=>i.competitors.some(c=>c.toLowerCase()===name.toLowerCase()))
+      const switchers=match.filter(i=>i.switchingOpportunity)
+      const friction=match.filter(pains)
+      const pricingComplaints=match.filter(i=>i.switchReasons.includes('Pricing / cost')||has(i,'Pricing'))
+      const missingFeatures=match.filter(i=>i.switchReasons.includes('Missing features')||has(i,'Feature gap'))
+      const reliabilitySupport=match.filter(i=>i.switchReasons.includes('Reliability / bugs')||i.switchReasons.includes('Support / shutdown'))
       const box=add(view,'article')
-      add(box,'h2',name)
+      add(box,'h2',name+' · '+switchers.length+' switching')
+      add(box,'small',match.length+' mentions · '+friction.length+' pain points · '+pricingComplaints.length+' pricing · '+missingFeatures.length+' feature gaps')
       const tools=add(box,'div','','tools')
-      button(tools,'Search for '+name,()=>setup(name),true)
+      button(tools,'Scan '+name+' switchers',()=>setup(name),true)
       button(tools,'Find alternatives',()=>setup('alternative to '+name))
       if(match.length){
-        const gap=friction.find(switching)||friction[0]||lost[0]
+        const gap=switchers[0]||friction.find(switching)||friction[0]
         if(gap)add(box,'blockquote',gap.proof||gap.excerpt||gap.title)
-        for(const [label,test] of [['Switching or cancellation',switching],['Complaints and workarounds',pains],['Payment evidence',paying],['Feature gaps',i=>has(i,'Feature gap')],['Pricing',i=>has(i,'Pricing')],['Launches',i=>has(i,'Launch')],['All mentions',()=>true]]){
-          const matches=match.filter(test)
-          if(matches.length)evidence(box,label,matches,test===paying)
+        for(const [label,matches,pay] of [
+          ['Switching opportunities',switchers,false],
+          ['Pricing complaints',pricingComplaints,false],
+          ['Missing features',missingFeatures,false],
+          ['Reliability & support',reliabilitySupport,false],
+          ['Payment evidence',match.filter(paying),true],
+          ['All mentions',match,false]
+        ]){
+          if(matches.length)evidence(box,label,matches,pay)
         }
       }
       const history=Object.hasOwn(state.snapshots,name)?state.snapshots[name]:[]

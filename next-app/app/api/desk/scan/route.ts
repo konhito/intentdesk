@@ -1,8 +1,7 @@
-import { planFor } from '../../../../lib/billing'
 import { bestMatches } from '../../../../lib/engine/matches.mjs'
 import { scan } from '../../../../lib/engine/scan.mjs'
 import { deliverAlerts } from '../../../../lib/scheduler'
-import { deskAccess, deskJson, readJson, proRequired } from '../../../../lib/desk'
+import { deskAccess, deskJson, readJson } from '../../../../lib/desk'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,14 +12,9 @@ export async function POST(request: Request) {
   const data = await readJson(request)
   if (data instanceof Response) return data
   if (typeof data.query !== 'string') return deskJson({ error: 'Invalid query.' }, 400)
-  const free = !!user && (await planFor(user)).plan !== 'pro'
-  const params = new URLSearchParams(data.query)
-  if (free && (params.has('alert') || params.getAll('source').includes('X'))) return proRequired()
-  const { items, failed, alerts: channels } = await scan(data.query, free)
-  if (free || data.preview === true) {
-    const results = data.preview === true ? bestMatches(items, 30, 3) : items.map((item:object) => ({
-      ...item, tier:undefined, score:undefined, why:undefined, scoreCeiling:undefined,
-    }))
+  const { items, failed, alerts: channels } = await scan(data.query)
+  if (data.preview === true) {
+    const results = bestMatches(items, 30, 3)
     return deskJson({ items: results.map((post: object) => ({...post, reply:undefined})), failed, alerts: [] })
   }
   const alerts: string[] = []

@@ -39,3 +39,10 @@ test('only matching test events can activate the owner in test storage', async (
   assert.equal((await billing.planFor('owner')).plan, 'pro')
   assert.equal((await billing.planFor('other')).plan, 'free')
 })
+
+test('free access disables checkout even with billing configured', async () => {
+  const { POST } = require('../app/api/billing/checkout/route.ts')
+  const response = await POST()
+  assert.equal(response.status, 403)
+  assert.equal((await response.json()).url, undefined)
+})

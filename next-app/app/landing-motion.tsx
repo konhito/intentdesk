@@ -80,13 +80,11 @@ export function Reveal() {
 }
 
 // A short intro on the first visit of a session: the logo's rings send out a signal
-// while fonts and the hero image load. Leaves as soon as they are ready (at least 1.1s,
-// at most 1.8s), and CSS removes it on its own if this script never runs.
+// while fonts and the hero image load. Leaves as soon as they are ready or after 800 ms, and CSS removes it on its own if this script never runs.
 export function PageLoader() {
   const [gone, setGone] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const started = performance.now()
     let done = false
     const leave = () => {
       if (done) return
@@ -99,8 +97,8 @@ export function PageLoader() {
     if (getComputedStyle(box.current!).display === 'none') { setGone(true); return }
     const hero = document.querySelector<HTMLImageElement>('.hero-art > img')
     const ready = Promise.all([document.fonts?.ready, hero?.decode().catch(() => {})])
-    ready.then(() => setTimeout(leave, Math.max(0, 1100 - (performance.now() - started))))
-    const cap = setTimeout(leave, 1800)
+    ready.then(leave)
+    const cap = setTimeout(leave, 800)
     return () => clearTimeout(cap)
   }, [])
   if (gone) return null

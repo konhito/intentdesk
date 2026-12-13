@@ -1,6 +1,5 @@
 import { alertCandidates, buyerSignal } from './engine/ranking.mjs'
 import { Pool } from 'pg'
-import { planFor } from './billing'
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto'
 import { authOrigin, db } from './auth'
 import { deliver } from './mail'
@@ -28,7 +27,7 @@ async function sql() {
   return pool
 }
 type Keys = { slack?: string, token?: string, chat?: string }
-type Item = { id:string, source:string, title:string, date:string, link?:string, score:number, tags?:string[], reply?:string, excerpt?:string }
+type Item = { id:string, source:string, title:string, date:string, link?:string, score:number, tags?:string[], reply?:string, excerpt?:string, competitors?:string[], switchReasons?:string[], switchingOpportunity?:boolean }
 type State = {
   minutes:number;query:string;latest:null|{items:Item[];failed?:string[];alerts?:string[]};
   nextRun:string|null;lastRun:string|null;error:string;pricingUrls:string[];
@@ -110,7 +109,10 @@ export async function deliverAlerts(id:string,items:unknown[],channels:string[],
       const claimed=await pool.query('INSERT INTO signal_sent(owner,channel,post) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',[id,channel,post])
       if(!claimed.rowCount)continue
       try{
-        await send(keys,channel,[fresh?'Buying intent · '+buyerSignal(item)+' · '+(item.source||'HN'):'',item.score+'/100 · '+item.title.slice(0,180),item.excerpt?.slice(0,360),item.reply?'Suggested reply · '+item.reply.slice(0,600):'',itemLink(item)].filter(Boolean).join('\n'))
+        const switchLine=item.switchingOpportunity&&item.competitors?.length
+          ?'Switching from '+item.competitors.join(', ')+(item.switchReasons?.length?' · '+item.switchReasons.slice(0,2).join(', '):'')
+          :''
+        await send(keys,channel,[fresh?'Buying intent · '+buyerSignal(item)+' · '+(item.source||'HN'):'',switchLine,item.score+'/100 · '+item.title.slice(0,180),item.excerpt?.slice(0,360),item.reply?'Suggested reply · '+item.reply.slice(0,600):'',itemLink(item)].filter(Boolean).join('\n'))
         if(++sent===5)break
       }catch{
         await pool.query('DELETE FROM signal_sent WHERE owner=$1 AND channel=$2 AND post=$3',[id,channel,post])
@@ -226,14 +228,7 @@ export async function runDue(){
   const {rows}=await pool.query(`UPDATE signal_monitor SET lease=$1, lease_until=now()+interval '15 minutes'
     WHERE owner IN (SELECT owner FROM signal_monitor WHERE due<=now() AND (lease_until IS NULL OR lease_until<now())
     ORDER BY due LIMIT 4 FOR UPDATE SKIP LOCKED) RETURNING owner,state`,[lease])
-  // A lapsed plan pauses scheduled scans; check again in a day.
-  const runs=await Promise.allSettled(rows.map(async row=>{
-    if((await planFor(row.owner)).plan!=='pro'){
-      await pool.query("UPDATE signal_monitor SET due=now()+interval '1 day',lease=NULL,lease_until=NULL WHERE owner=$1 AND lease=$2",[row.owner,lease])
-      return
-    }
-    return run(row.owner,row.state,lease)
-  }))
+  const runs=await Promise.allSettled(rows.map(row=>run(row.owner,row.state,lease)))
   await pool.query("DELETE FROM signal_sent WHERE created < now()-interval '30 days'")
   return {processed:runs.length,failed:runs.filter(x=>x.status==='rejected').length}
 }

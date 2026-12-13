@@ -1,4 +1,8 @@
-export const metadata = {title:'Privacy Policy · IntentDesk'}
+export const metadata = {
+  title: 'Privacy Policy · IntentDesk',
+  description: 'Learn how IntentDesk stores workspace data, processes public posts and uses third-party services, and how to control your information.',
+  alternates: { canonical: '/privacy' },
+}
 export default function Page() {
   return <><h1>Privacy Policy</h1>
     <h2>What we store</h2>

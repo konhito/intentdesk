@@ -1,29 +1,41 @@
 import type { Metadata, Viewport } from 'next'
+import { site } from '../lib/site'
 import { Demo, LandingHeader, WatchDemo } from './landing-controls'
 import { LiveFeed, PageLoader, Reveal } from './landing-motion'
 import './landing.css'
 
-
-const site = new URL(process.env.SITE_URL || 'https://intentdesk.tech')
+const title = 'Reddit Lead Generation & Social Listening | IntentDesk'
+const description = 'Find sales leads on Reddit, X and Hacker News. IntentDesk ranks public posts by buying intent so you can read the original conversation and draft a reply.'
 const shareImage = { url: new URL('/intentdesk-share.jpg', site), width: 1200, height: 630, alt: 'IntentDesk — Find people already asking for what you make.' }
 export const metadata: Metadata = {
-  title: 'Find Leads on Reddit and X | IntentDesk Social Listening',
-  description: 'Find people asking for product recommendations on Reddit, X and Hacker News. IntentDesk ranks leads by buying intent and helps you draft a personal reply.',
+  title,
+  description,
   metadataBase: site,
   alternates: { canonical: site },
   openGraph: {
     type: 'website',
-    title: 'IntentDesk | Find customers already asking for you',
-    description: 'Spot buying intent in public conversations, read the original post and decide who to reply to first.',
+    title,
+    description,
+    siteName: 'IntentDesk',
     url: site,
     images: [shareImage],
   },
-  twitter: { card: 'summary_large_image', images: [shareImage] },
+  twitter: { card: 'summary_large_image', title, description, images: [shareImage] },
 }
 
 export const viewport: Viewport = { themeColor: '#f3eee2' }
 
-const schema = { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'IntentDesk', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', description: 'Social listening for founders to find and prioritize sales leads from public discussions.' }
+const schema = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'IntentDesk',
+  url: site.href,
+  image: shareImage.url.href,
+  applicationCategory: 'BusinessApplication',
+  operatingSystem: 'Any',
+  description,
+  featureList: ['Customer research', 'Lead ranking by buying intent', 'Reply drafts', 'Slack and Telegram alerts'],
+}
 
 const stations = [
   { name: 'Reddit', icon: '/reddit.svg' },
@@ -54,7 +66,7 @@ const faq = [
   ['What makes a strong lead?', 'Someone who describes a specific problem your offer addresses and shows signs of acting on it. Open the source to check the context before reaching out.'],
   ['Does IntentDesk send messages for me?', 'No. You review each draft and post from your own account. Optional Slack and Telegram alerts are private.'],
   ['Which sources need configuration?', 'Hacker News, GitHub and Reddit archives work without a key. X search uses TwitterAPI.io. Review sites and app stores use indexed search through Brave. Coverage and freshness vary by source.'],
-  ['What is free and what is Pro?', 'Discover and Validate are free. Pro is $5 a month at launch (regular price $20) and adds everything for finding customers: the lead inbox, reply drafts, pipeline, scheduled scans and alerts. Cancel any time.'],
+  ['Is IntentDesk free?', 'Yes. Every feature is currently free, including lead ranking, AI drafts, scheduled scans and alerts. No payment details are required.'],
   ['Do I need an AI key?', 'No. Without one, IntentDesk scores posts with local rules and gives you a reply template to edit. Add an OpenRouter or OpenAI key for AI ranking and replies written for each post.'],
 ]
 
@@ -63,14 +75,14 @@ export default function LandingPage() {
     <div className="landing">
       <PageLoader />
       <Reveal />
-      <script type="application/ld+json">{JSON.stringify(schema)}</script>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
       <a className="skip" href="#main">Skip to content</a>
       <LandingHeader />
       <main id="main">
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
             <h1 id="hero-title">Someone out there is asking for <em>exactly</em> what you make.</h1>
-            <p className="lede">IntentDesk listens to Reddit, X, Hacker News and more for people describing the problem you solve, ranks them by buying intent and helps you write a reply worth sending.</p>
+            <p className="lede">Find people asking for recommendations on Reddit, X and Hacker News. IntentDesk ranks posts by buying intent and helps you draft a personal reply.</p>
             <div className="actions"><a className="cta" href="/start">Find my first leads</a><WatchDemo /></div>
           </div>
           <figure className="hero-art">
@@ -92,7 +104,7 @@ export default function LandingPage() {
         <section className="modes" id="how" aria-labelledby="modes-title">
           <div className="section-head" data-reveal>
             <h2 id="modes-title">Find problems, test ideas and reach customers from real posts.</h2>
-            <p>One desk for three moments: before you build, before you charge, and when you need customers.</p>
+            <p>Already have a product? See how <a href="/reddit-lead-generation">Reddit lead generation</a> works when someone asks for an alternative to a competitor.</p>
           </div>
           <ul className="mode-list">
             {modes.map(m => (
@@ -140,38 +152,6 @@ export default function LandingPage() {
               <span className="dot" aria-hidden="true" />
               <div><b>New lead · Intent 92</b><span>r/SaaS · “Looking for a better uptime monitor”</span></div>
             </div>
-          </div>
-        </section>
-
-        <section className="pricing" id="pricing" aria-labelledby="pricing-title">
-          <div className="section-head">
-            <h2 id="pricing-title" data-reveal>Explore free. Pay when you want customers.</h2>
-            <p>Research problems and test ideas at no cost. Upgrade when you are ready to find the people asking for what you sell.</p>
-          </div>
-          <div className="plans">
-            <article className="plan">
-              <h3>Free</h3>
-              <p className="amount"><b>$0</b><span>forever</span></p>
-              <ul>
-                <li>Discover: daily pain points from real posts</li>
-                <li>Validate: test an idea against what people say</li>
-                <li>Competitor and roadmap research</li>
-              </ul>
-              <a className="cta ghost" href="/app#discover">Start exploring</a>
-            </article>
-            <article className="plan pro">
-              <h3>Pro <em>Launch price</em></h3>
-              <p className="amount"><s aria-label="Regular price 20 dollars">$20</s><b>$5</b><span>per month</span></p>
-              <ul>
-                <li>Everything in Free</li>
-                <li>Guided setup from your website</li>
-                <li>Lead inbox with scores and AI reply drafts</li>
-                <li>Pipeline from first reply to won</li>
-                <li>Scheduled scans with Slack and Telegram alerts</li>
-              </ul>
-              <a className="cta" href="/upgrade">Get Pro for $5</a>
-              <small>Cancel any time from your settings. Payments by Dodo Payments.</small>
-            </article>
           </div>
         </section>
 
