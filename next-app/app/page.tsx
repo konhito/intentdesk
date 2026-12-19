@@ -65,7 +65,7 @@ const faq = [
   ['How do I find leads on Reddit and X?', 'Start with a phrase a customer might use, such as “looking for a CRM” or “alternative to HubSpot”. Select Reddit and X, then open the highest-ranked posts to see what each person needs before you reply.'],
   ['What makes a strong lead?', 'Someone who describes a specific problem your offer addresses and shows signs of acting on it. Open the source to check the context before reaching out.'],
   ['Does IntentDesk send messages for me?', 'No. You review each draft and post from your own account. Optional Slack and Telegram alerts are private.'],
-  ['Which sources need configuration?', 'Hacker News, GitHub and Reddit archives work without a key. X search uses TwitterAPI.io. Review sites and app stores use indexed search through Brave. Coverage and freshness vary by source.'],
+  ['Which sources need configuration?', 'Hacker News, GitHub and Reddit archives work without a key. X keyword search needs a configured provider key. Pasted X post links work without one. Review sites and app stores use indexed search through Brave. Coverage and freshness vary by source.'],
   ['Is IntentDesk free?', 'Yes. Every feature is currently free, including lead ranking, AI drafts, scheduled scans and alerts. No payment details are required.'],
   ['Do I need an AI key?', 'No. Without one, IntentDesk scores posts with local rules and gives you a reply template to edit. Add an OpenRouter or OpenAI key for AI ranking and replies written for each post.'],
 ]

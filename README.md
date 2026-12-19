@@ -34,6 +34,8 @@ npm ci
 
 Follow the [local PostgreSQL guide](next-app/local-db/README.md) to start the database, apply migrations and launch the app at [localhost:3000](http://127.0.0.1:3000). Keep generated credentials private.
 
+For optional X keyword and competitor searches, set `X_SEARCH_PROVIDER=blipbird` and `BLIPBIRD_API_KEY` on the server and restart. Each search reads one paid page before filtering. Pasted X links need neither setting. Remove both to return to the legacy `TWITTERAPI_IO_KEY` configuration (the old service has shut down).
+
 Run the tests with `npm test` and create a production build with `npm run build` from `next-app`.
 
 ## Resources

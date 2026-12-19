@@ -1,9 +1,10 @@
+import {xSearchConfig} from './social.mjs'
 import {sites} from './signals.mjs'
 import {createHash} from 'node:crypto'
 const env=process.env
 export const services={
   Slack:Boolean(env.SLACK_WEBHOOK_URL), Telegram:Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID),
-  AI:Boolean(env.OPENROUTER_API_KEY || env.OPENAI_API_KEY), Web:Boolean(env.BRAVE_API_KEY), X:Boolean(env.TWITTERAPI_IO_KEY)
+  AI:Boolean(env.OPENROUTER_API_KEY || env.OPENAI_API_KEY), Web:Boolean(env.BRAVE_API_KEY), X:Boolean(xSearchConfig(env).key)
 }
 async function request(url,options={},timeout=20000){
   const response=await fetch(url,{...options,signal:AbortSignal.timeout(timeout)})
