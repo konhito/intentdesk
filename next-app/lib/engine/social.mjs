@@ -1,5 +1,5 @@
 async function get(url, headers = {}) {
-  const response = await fetch(url, {headers, signal:AbortSignal.timeout(35000)})
+  const response = await fetch(url, {headers, redirect:headers['X-API-Key'] ? 'error' : 'follow', signal:AbortSignal.timeout(35000)})
   if (!response.ok) throw Error('HTTP '+response.status)
   return response.json()
 }
@@ -57,15 +57,23 @@ export async function reddit(term, subreddit) {
   return {posts, subs, guessed}
 }
 
+export function xSearchConfig(env = process.env) {
+  switch(env.X_SEARCH_PROVIDER || 'twitterapi'){
+    case 'twitterapi': return {origin:'https://api.twitterapi.io', key:env.TWITTERAPI_IO_KEY?.trim()}
+    case 'blipbird': return {origin:'https://api.blipbird.com', key:env.BLIPBIRD_API_KEY?.trim()}
+    default: return {}
+  }
+}
+
 export async function twitter(term, postId) {
   let tweets
   if(postId){
     const {tweet}=await get('https://api.fxtwitter.com/status/'+postId)
     tweets=[tweet]
   } else {
-    const key=process.env.TWITTERAPI_IO_KEY
-    if(!key) throw Error('add TWITTERAPI_IO_KEY or paste an X post URL')
-    const url=new URL('https://api.twitterapi.io/twitter/tweet/advanced_search')
+    const {origin,key}=xSearchConfig()
+    if(!key) throw Error('configure an X search key or paste an X post URL')
+    const url=new URL('/twitter/tweet/advanced_search',origin)
     url.search=new URLSearchParams({query:term,queryType:'Latest'})
     const data=await get(url,{'X-API-Key':key})
     if(!Array.isArray(data.tweets)) throw Error('search unavailable')
